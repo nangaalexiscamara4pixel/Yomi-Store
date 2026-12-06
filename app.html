@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ma boutique · Yomin Store</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" href="/assets/symbole.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+
+<!-- ============ CONNEXION / INSCRIPTION ============ -->
+<div class="ecran-auth" id="ecran-auth" hidden>
+  <div class="boite-auth">
+    <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomin Store</a>
+
+    <div id="bloc-onglets" class="onglets" role="tablist">
+      <button type="button" role="tab" id="onglet-connexion" aria-selected="true">Se connecter</button>
+      <button type="button" role="tab" id="onglet-inscription" aria-selected="false">Créer un compte</button>
+    </div>
+
+    <div id="auth-message"></div>
+
+    <form id="form-connexion" novalidate>
+      <h1>Bon retour</h1>
+      <p class="sous">Connectez-vous pour voir vos commandes.</p>
+      <label class="champ"><span>E-mail</span><input type="email" name="email" autocomplete="email" required></label>
+      <label class="champ"><span>Mot de passe</span><input type="password" name="mdp" autocomplete="current-password" required></label>
+      <button class="btn btn-primaire btn-large" type="submit">Se connecter</button>
+      <p class="lien-bas"><button type="button" class="btn btn-texte" id="lien-oubli">Mot de passe oublié ?</button></p>
+    </form>
+
+    <form id="form-inscription" novalidate hidden>
+      <h1>Créez votre compte</h1>
+      <p class="sous">14 jours gratuits, sans carte bancaire.</p>
+      <label class="champ"><span>E-mail</span><input type="email" name="email" autocomplete="email" required></label>
+      <label class="champ"><span>Mot de passe</span><input type="password" name="mdp" autocomplete="new-password" minlength="8" required><span class="aide">Au moins 8 caractères.</span></label>
+      <button class="btn btn-primaire btn-large" type="submit">Créer mon compte</button>
+    </form>
+
+    <form id="form-oubli" novalidate hidden>
+      <h1>Mot de passe oublié</h1>
+      <p class="sous">Entrez votre e-mail. Nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
+      <label class="champ"><span>E-mail</span><input type="email" name="email" autocomplete="email" required></label>
+      <button class="btn btn-primaire btn-large" type="submit">Envoyer le lien</button>
+      <p class="lien-bas"><button type="button" class="btn btn-texte" id="retour-connexion">Retour à la connexion</button></p>
+    </form>
+
+    <form id="form-nouveau" novalidate hidden>
+      <h1>Nouveau mot de passe</h1>
+      <p class="sous">Choisissez votre nouveau mot de passe.</p>
+      <label class="champ"><span>Nouveau mot de passe</span><input type="password" name="mdp" autocomplete="new-password" minlength="8" required><span class="aide">Au moins 8 caractères.</span></label>
+      <button class="btn btn-primaire btn-large" type="submit">Enregistrer</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ ASSISTANT : PREMIÈRE BOUTIQUE ============ -->
+<div class="ecran-auth" id="ecran-assistant" hidden>
+  <div class="boite-auth">
+    <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomin Store</a>
+    <form id="form-assistant" novalidate>
+      <h1>Votre boutique</h1>
+      <p class="sous">Trois informations, et c'est prêt.</p>
+      <div id="assistant-message"></div>
+      <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" placeholder="Pâtisserie Mama Lily" required></label>
+      <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" placeholder="+243 971 000 000" required><span class="aide">Avec l'indicatif du pays. C'est là que les commandes arrivent.</span></label>
+      <label class="champ"><span>Devise</span><select name="devise" id="choix-devise"></select></label>
+      <label class="champ"><span>Votre lien</span>
+        <div class="lien-apercu"><span id="domaine-lien"></span><input type="text" name="slug" maxlength="30" autocapitalize="off" spellcheck="false" required></div>
+        <span class="aide">Lettres minuscules, chiffres et tirets. Proposé à partir du nom.</span>
+      </label>
+      <button class="btn btn-primaire btn-large" type="submit">Créer ma boutique</button>
+      <p class="lien-bas"><button type="button" class="btn btn-texte" data-deconnexion>Se déconnecter</button></p>
+    </form>
+  </div>
+</div>
+
+<!-- ============ TABLEAU DE BORD ============ -->
+<div class="app" id="ecran-tableau" hidden>
+  <header class="app-entete">
+    <div class="ligne1">
+      <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomin Store</a>
+      <span class="nom-boutique" id="entete-boutique"></span>
+    </div>
+    <nav class="menu" aria-label="Menu">
+      <button type="button" data-vue="apercu" aria-current="page">Vue d'ensemble</button>
+      <button type="button" data-vue="commandes">Commandes <span class="pastille" id="pastille-nouvelles" hidden></span></button>
+      <button type="button" data-vue="produits">Produits</button>
+      <button type="button" data-vue="boutique">Ma boutique</button>
+      <button type="button" data-vue="abonnement">Abonnement</button>
+    </nav>
+    <div class="bas" hidden id="bas-menu">
+      <button type="button" class="btn btn-ligne btn-petit btn-large" data-deconnexion>Se déconnecter</button>
+    </div>
+  </header>
+
+  <main class="app-corps">
+    <div id="bandeau-abonnement"></div>
+
+    <section class="vue" id="vue-apercu">
+      <h1>Bonjour</h1>
+      <p class="sous-titre" id="apercu-date"></p>
+      <div class="chiffres">
+        <div class="chiffre"><small>Commandes du jour</small><strong id="k-commandes-jour">0</strong></div>
+        <div class="chiffre"><small>Ventes du jour</small><strong id="k-ventes-jour">0</strong></div>
+        <div class="chiffre"><small>Ventes 7 jours</small><strong id="k-ventes-7">0</strong></div>
+        <div class="chiffre"><small>Panier moyen</small><strong id="k-panier">0</strong></div>
+      </div>
+      <div class="carte bloc graphique">
+        <h2>Ventes des 7 derniers jours</h2>
+        <div id="graphique-7"></div>
+      </div>
+      <div class="carte bloc">
+        <div class="tete-vue" style="margin-bottom:6px"><h2 style="margin:0">Dernières commandes</h2><button type="button" class="btn btn-texte" data-aller="commandes">Tout voir</button></div>
+        <div id="dernieres"></div>
+      </div>
+    </section>
+
+    <section class="vue" id="vue-commandes" hidden>
+      <h1>Commandes</h1>
+      <p class="sous-titre">Les nouvelles commandes apparaissent ici toutes seules.</p>
+      <div class="filtres" id="filtres-statut"></div>
+      <div class="liste" id="liste-commandes"></div>
+    </section>
+
+    <section class="vue" id="vue-produits" hidden>
+      <div class="tete-vue">
+        <div><h1>Produits</h1><p class="sous-titre" id="produits-compte"></p></div>
+        <button type="button" class="btn btn-primaire" id="btn-ajouter-produit">Ajouter un produit</button>
+      </div>
+      <div class="liste" id="liste-produits"></div>
+    </section>
+
+    <section class="vue" id="vue-boutique" hidden>
+      <h1>Ma boutique</h1>
+      <p class="sous-titre">Ce que vos clients voient quand ils ouvrent votre lien.</p>
+      <div class="deux-colonnes">
+        <form id="form-boutique" class="carte" novalidate>
+          <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" required></label>
+          <label class="champ"><span>Description</span><textarea name="description" maxlength="500" placeholder="Ce que vous vendez, vos heures d'ouverture, la livraison…"></textarea></label>
+          <label class="champ"><span>Ville et quartier</span><input type="text" name="ville" maxlength="80" placeholder="Lubumbashi · Kenya"></label>
+          <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" required></label>
+          <div class="champ"><span>Logo</span>
+            <div class="photo-choix">
+              <div id="logo-vignette" class="vignette"></div>
+              <div>
+                <label class="btn btn-ligne btn-petit" for="logo-fichier">Choisir une image</label>
+                <input type="file" id="logo-fichier" accept="image/*" class="sr">
+                <button type="button" class="btn btn-texte" id="logo-retirer" hidden>Retirer</button>
+              </div>
+            </div>
+          </div>
+          <fieldset class="champ" style="border:0;padding:0;margin:0 0 16px"><legend style="font-weight:600;font-size:14px;margin-bottom:10px">Couleur</legend>
+            <div class="nuancier" id="nuancier"></div>
+          </fieldset>
+          <fieldset class="champ" style="border:0;padding:0;margin:0 0 20px"><legend style="font-weight:600;font-size:14px;margin-bottom:10px">Affichage</legend>
+            <div class="choix-mode">
+              <label><input type="radio" name="theme_mode" value="clair"> Clair</label>
+              <label><input type="radio" name="theme_mode" value="sombre"> Sombre</label>
+            </div>
+          </fieldset>
+          <button class="btn btn-primaire btn-large" type="submit">Enregistrer</button>
+        </form>
+
+        <div class="colle">
+          <p class="petit discret" style="margin-bottom:8px">Aperçu en direct</p>
+          <div class="apercu-vitrine" id="apercu-vitrine"></div>
+
+          <div class="carte bloc partage">
+            <h2 style="font-size:18px">Votre lien</h2>
+            <input type="text" id="lien-vitrine" readonly>
+            <div class="rang">
+              <button type="button" class="btn btn-ligne btn-petit" id="btn-copier">Copier</button>
+              <a class="btn btn-ligne btn-petit" id="btn-partager-wa" target="_blank" rel="noopener">Partager sur WhatsApp</a>
+              <a class="btn btn-texte" id="btn-ouvrir" target="_blank" rel="noopener">Ouvrir</a>
+            </div>
+          </div>
+          <div class="qr bloc">
+            <div id="qr-code"></div>
+            <p class="petit discret">À imprimer et coller au comptoir.</p>
+            <button type="button" class="btn btn-primaire btn-petit" id="btn-imprimer">Imprimer le QR code</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="vue" id="vue-abonnement" hidden>
+      <h1>Abonnement</h1>
+      <p class="sous-titre">10 $ par mois. On n'encaisse rien en ligne.</p>
+      <div class="carte">
+        <p class="discret" id="abo-libelle"></p>
+        <p class="abonnement-etat" id="abo-jours"></p>
+        <div class="jauge"><div id="abo-jauge"></div></div>
+        <p id="abo-detail"></p>
+        <a class="btn btn-primaire btn-large" id="btn-payer" target="_blank" rel="noopener" style="margin-top:20px">Payer mon abonnement</a>
+        <p class="petit discret" style="margin-top:12px">Le bouton ouvre WhatsApp avec un message prêt. Notre équipe vous indique comment payer par mobile money, puis active votre mois.</p>
+      </div>
+      <div class="carte bloc">
+        <p class="petit discret">Connecté avec</p>
+        <p id="abo-email" style="font-weight:600;margin:4px 0 14px;word-break:break-all"></p>
+        <button type="button" class="btn btn-ligne btn-petit" data-deconnexion>Se déconnecter</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Fenêtre produit -->
+<dialog id="dialog-produit" aria-labelledby="titre-produit">
+  <form id="form-produit" novalidate>
+    <div class="dialog-tete"><h2 id="titre-produit">Nouveau produit</h2><button type="button" class="fermer" data-fermer aria-label="Fermer">×</button></div>
+    <div class="dialog-corps">
+      <div id="produit-message"></div>
+      <div class="champ"><span>Photo</span>
+        <div class="photo-choix">
+          <div id="produit-vignette" class="vignette"></div>
+          <div>
+            <label class="btn btn-ligne btn-petit" for="produit-fichier">Choisir une photo</label>
+            <input type="file" id="produit-fichier" accept="image/*" class="sr">
+            <span class="aide">Prise avec le téléphone, c'est très bien.</span>
+          </div>
+        </div>
+      </div>
+      <label class="champ"><span>Nom</span><input type="text" name="nom" maxlength="120" required></label>
+      <label class="champ"><span>Prix (<span id="produit-devise"></span>)</span><input type="text" name="prix" inputmode="numeric" placeholder="12000" required><span class="aide">Un nombre entier, sans virgule.</span></label>
+      <label class="champ"><span>Catégorie</span><input type="text" name="categorie" maxlength="60" list="liste-categories" placeholder="Gâteaux, Boissons…"></label>
+      <datalist id="liste-categories"></datalist>
+      <label class="champ"><span>Description (facultatif)</span><textarea name="description" maxlength="500"></textarea></label>
+      <label class="case"><input type="checkbox" name="actif" checked> Visible dans la boutique</label>
+    </div>
+    <div class="dialog-pied">
+      <button type="button" class="btn btn-danger btn-petit" id="btn-supprimer-produit" hidden>Supprimer</button>
+      <span></span>
+      <button type="submit" class="btn btn-primaire">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Fiche imprimable -->
+<div class="fiche-qr" id="fiche-qr">
+  <h1 id="fiche-nom"></h1>
+  <p>Commandez ici avec votre téléphone</p>
+  <div id="fiche-qr-code"></div>
+  <p class="mono" id="fiche-lien"></p>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/commun.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

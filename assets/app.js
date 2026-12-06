@@ -1,0 +1,769 @@
+// Yomin Store · tableau de bord du commerçant (app.html)
+(function () {
+  const { sb, cfg, DEVISES, COULEURS, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, dateCourte, dateLongue } = window.Y;
+  const $ = (sel) => document.querySelector(sel);
+
+  const COLS_BOUTIQUE = 'id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
+  const COLS_COMMANDE = 'id,boutique_id,numero,client_nom,client_tel,adresse,note,articles,total,statut,created_at';
+  const RE_SLUG = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
+  const STATUTS = { nouvelle: 'Nouvelle', en_preparation: 'En préparation', livree: 'Livrée', annulee: 'Annulée' };
+  const VUES = ['apercu', 'commandes', 'produits', 'boutique', 'abonnement'];
+
+  const etat = {
+    user: null, boutique: null, produits: [], commandes: [],
+    filtre: 'toutes', vue: 'apercu', canal: null, arrivees: new Set(), demarre: false,
+  };
+  let recuperation = /type=recovery/.test(location.hash);
+
+  // ------------------------------------------------------------ utilitaires
+  function ecran(id) {
+    for (const e of ['ecran-auth', 'ecran-assistant', 'ecran-tableau']) $('#' + e).hidden = e !== id;
+  }
+  function message(zone, texte, type = 'erreur') {
+    vider(zone);
+    if (texte) zone.append(h('div', { class: 'message message-' + type, role: type === 'erreur' ? 'alert' : 'status' }, texte));
+  }
+  async function occupe(btn, fn) {
+    const texte = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Un instant…';
+    try { return await fn(); } finally { btn.disabled = false; btn.textContent = texte; }
+  }
+  function lienVitrine(slug) { return location.origin + '/b/' + slug; }
+  function devise() { return etat.boutique ? etat.boutique.devise : 'CDF'; }
+  function majuscule(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  function traduireErreurAuth(e) {
+    const m = ((e && e.message) || '').toLowerCase();
+    if (m.includes('invalid login')) return 'E-mail ou mot de passe incorrect.';
+    if (m.includes('email not confirmed')) return "Votre e-mail n'est pas encore confirmé. Ouvrez le lien que nous vous avons envoyé.";
+    if (m.includes('already registered') || m.includes('already been registered')) return 'Cet e-mail a déjà un compte. Connectez-vous.';
+    if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Trop d\'essais. Attendez quelques minutes, puis réessayez.';
+    if (m.includes('password')) return 'Mot de passe trop faible : au moins 8 caractères.';
+    if (m.includes('valid email') || m.includes('invalid email')) return 'Cet e-mail ne semble pas valide.';
+    if (m.includes('fetch') || m.includes('network')) return 'Pas de connexion. Vérifiez Internet et réessayez.';
+    return 'Une erreur est survenue. Réessayez.';
+  }
+
+  function vignette(url, nom) {
+    const sur = urlSure(url);
+    if (sur) return h('img', { class: 'vignette', src: sur, alt: '', loading: 'lazy' });
+    return h('div', { class: 'vignette', 'aria-hidden': 'true' }, ((nom || '?').trim().charAt(0) || '?').toUpperCase());
+  }
+
+  async function reduireImage(fichier, max = 1200) {
+    try {
+      const bmp = await createImageBitmap(fichier);
+      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+    } catch (e) { return null; }
+  }
+  async function envoyerImage(fichier) {
+    const blob = await reduireImage(fichier);
+    if (!blob) return { erreur: 'Ce format de photo ne passe pas. Essayez une photo JPG ou PNG.' };
+    const chemin = `${etat.user.id}/${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from('produits').upload(chemin, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (error) return { erreur: "La photo n'a pas pu être envoyée. Réessayez." };
+    return { url: sb.storage.from('produits').getPublicUrl(chemin).data.publicUrl };
+  }
+
+  function sonner() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.18].forEach((t) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.15);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.16);
+      });
+    } catch (e) { /* pas de son, ce n'est pas grave */ }
+  }
+
+  // ------------------------------------------------------------ connexion
+  function afficherAuth(mode) {
+    ecran('ecran-auth');
+    const formes = { connexion: '#form-connexion', inscription: '#form-inscription', oubli: '#form-oubli', nouveau: '#form-nouveau' };
+    for (const [k, sel] of Object.entries(formes)) $(sel).hidden = k !== mode;
+    $('#bloc-onglets').hidden = !(mode === 'connexion' || mode === 'inscription');
+    $('#onglet-connexion').setAttribute('aria-selected', String(mode === 'connexion'));
+    $('#onglet-inscription').setAttribute('aria-selected', String(mode === 'inscription'));
+    message($('#auth-message'), '');
+  }
+
+  $('#onglet-connexion').addEventListener('click', () => afficherAuth('connexion'));
+  $('#onglet-inscription').addEventListener('click', () => afficherAuth('inscription'));
+  $('#lien-oubli').addEventListener('click', () => afficherAuth('oubli'));
+  $('#retour-connexion').addEventListener('click', () => afficherAuth('connexion'));
+
+  $('#form-connexion').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const email = f.email.value.trim(); const mdp = f.mdp.value;
+    if (!email || !mdp) return message($('#auth-message'), 'Entrez votre e-mail et votre mot de passe.');
+    await occupe(f.querySelector('[type=submit]'), async () => {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: mdp });
+      if (error) return message($('#auth-message'), traduireErreurAuth(error));
+      await demarrer(data.user);
+    });
+  });
+
+  $('#form-inscription').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const email = f.email.value.trim(); const mdp = f.mdp.value;
+    if (!email) return message($('#auth-message'), 'Entrez votre e-mail.');
+    if (mdp.length < 8) return message($('#auth-message'), 'Le mot de passe doit avoir au moins 8 caractères.');
+    await occupe(f.querySelector('[type=submit]'), async () => {
+      const { data, error } = await sb.auth.signUp({ email, password: mdp, options: { emailRedirectTo: location.origin + '/app.html' } });
+      if (error) return message($('#auth-message'), traduireErreurAuth(error));
+      if (data.session) return demarrer(data.user);
+      afficherAuth('connexion');
+      message($('#auth-message'), "Compte créé. Ouvrez l'e-mail que nous venons de vous envoyer et cliquez sur le lien pour l'activer.", 'ok');
+    });
+  });
+
+  $('#form-oubli').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const email = f.email.value.trim();
+    if (!email) return message($('#auth-message'), 'Entrez votre e-mail.');
+    await occupe(f.querySelector('[type=submit]'), async () => {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app.html' });
+      if (error) return message($('#auth-message'), traduireErreurAuth(error));
+      message($('#auth-message'), "Si un compte existe pour cet e-mail, le lien vient de partir. Regardez aussi dans les courriers indésirables.", 'ok');
+    });
+  });
+
+  $('#form-nouveau').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const mdp = f.mdp.value;
+    if (mdp.length < 8) return message($('#auth-message'), 'Le mot de passe doit avoir au moins 8 caractères.');
+    await occupe(f.querySelector('[type=submit]'), async () => {
+      const { data, error } = await sb.auth.updateUser({ password: mdp });
+      if (error) return message($('#auth-message'), traduireErreurAuth(error));
+      recuperation = false;
+      history.replaceState(null, '', location.pathname);
+      toast('Mot de passe changé.');
+      await demarrer(data.user);
+    });
+  });
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-deconnexion]');
+    if (!b) return;
+    await sb.auth.signOut();
+    arreter();
+    afficherAuth('connexion');
+  });
+
+  function arreter() {
+    if (etat.canal) sb.removeChannel(etat.canal);
+    Object.assign(etat, { user: null, boutique: null, produits: [], commandes: [], canal: null, demarre: false });
+    etat.arrivees.clear();
+  }
+
+  async function demarrer(user) {
+    if (etat.demarre && etat.user && etat.user.id === user.id) return;
+    etat.user = user; etat.demarre = true;
+    if (/access_token|type=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+    const { data, error } = await sb.from('boutiques').select(COLS_BOUTIQUE).eq('proprietaire', user.id).maybeSingle();
+    if (error) {
+      etat.demarre = false;
+      afficherAuth('connexion');
+      return message($('#auth-message'), 'Impossible de charger votre boutique. Vérifiez la connexion et réessayez.');
+    }
+    if (!data) return afficherAssistant();
+    etat.boutique = data;
+    await ouvrirTableau();
+  }
+
+  // ------------------------------------------------------------ assistant
+  let slugManuel = false;
+  function afficherAssistant() {
+    ecran('ecran-assistant');
+    const sel = $('#choix-devise'); vider(sel);
+    for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.nom} (${d.sym})`));
+    sel.value = 'CDF';
+    $('#domaine-lien').textContent = location.host + '/b/';
+    message($('#assistant-message'), '');
+  }
+  const fa = $('#form-assistant');
+  fa.nom.addEventListener('input', () => { if (!slugManuel) fa.slug.value = slugifier(fa.nom.value); });
+  fa.slug.addEventListener('input', () => {
+    slugManuel = true;
+    fa.slug.value = fa.slug.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+  });
+  fa.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const zone = $('#assistant-message');
+    const nom = fa.nom.value.trim();
+    const whatsapp = normaliserWhatsapp(fa.whatsapp.value);
+    const slug = fa.slug.value.trim().replace(/^-+|-+$/g, '');
+    if (nom.length < 2) return message(zone, 'Donnez un nom à votre boutique.');
+    if (!RE_WHATSAPP.test(whatsapp)) return message(zone, 'Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +243 971 000 000.');
+    if (!RE_SLUG.test(slug)) return message(zone, 'Le lien doit avoir de 3 à 30 caractères : lettres minuscules, chiffres et tirets.');
+    await occupe(fa.querySelector('[type=submit]'), async () => {
+      const { data, error } = await sb.from('boutiques')
+        .insert({ nom, whatsapp, devise: fa.devise.value, slug })
+        .select(COLS_BOUTIQUE).single();
+      if (error) {
+        if (error.code === '23505' && /slug/.test(error.message)) return message(zone, 'Ce lien est déjà pris. Changez-le un peu, par exemple en ajoutant votre ville.');
+        if (error.code === '23505') { etat.demarre = false; return demarrer(etat.user); }
+        if (error.code === '23514') return message(zone, 'Vérifiez le numéro WhatsApp et le lien.');
+        return message(zone, 'La boutique n\'a pas pu être créée. Réessayez.');
+      }
+      etat.boutique = data;
+      toast('Votre boutique est prête.');
+      await ouvrirTableau();
+      afficherVue('produits');
+    });
+  });
+
+  // ------------------------------------------------------------ tableau de bord
+  async function ouvrirTableau() {
+    ecran('ecran-tableau');
+    $('#bas-menu').hidden = false;
+    $('#entete-boutique').textContent = etat.boutique.nom;
+    await Promise.all([chargerProduits(), chargerCommandes()]);
+    ecouterCommandes();
+    remplirFormBoutique();
+    const demande = location.hash.replace('#', '');
+    afficherVue(VUES.includes(demande) ? demande : 'apercu');
+  }
+
+  async function chargerProduits() {
+    const { data, error } = await sb.from('produits').select('*')
+      .eq('boutique_id', etat.boutique.id).order('ordre').order('created_at');
+    if (error) toast('Impossible de charger les produits.', 'erreur');
+    etat.produits = data || [];
+  }
+  async function chargerCommandes() {
+    const { data, error } = await sb.from('commandes').select(COLS_COMMANDE)
+      .eq('boutique_id', etat.boutique.id).order('created_at', { ascending: false }).limit(500);
+    if (error) toast('Impossible de charger les commandes.', 'erreur');
+    etat.commandes = data || [];
+  }
+
+  function ecouterCommandes() {
+    if (etat.canal) sb.removeChannel(etat.canal);
+    const filtre = 'boutique_id=eq.' + etat.boutique.id;
+    etat.canal = sb.channel('commandes-' + etat.boutique.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commandes', filter: filtre }, (p) => {
+        const c = p.new;
+        if (!c || etat.commandes.some((x) => x.id === c.id)) return;
+        etat.commandes.unshift(c);
+        etat.arrivees.add(c.id);
+        sonner();
+        toast(`Nouvelle commande ${c.numero} · ${argent(c.total, devise())}`);
+        rendreTout();
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commandes', filter: filtre }, (p) => {
+        const i = etat.commandes.findIndex((x) => x.id === p.new.id);
+        if (i >= 0) { etat.commandes[i] = Object.assign({}, etat.commandes[i], p.new); rendreTout(); }
+      })
+      .subscribe();
+  }
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && etat.boutique) {
+      await chargerCommandes();
+      rendreTout();
+    }
+  });
+
+  function afficherVue(v) {
+    etat.vue = v;
+    for (const x of VUES) $('#vue-' + x).hidden = x !== v;
+    document.querySelectorAll('.menu button').forEach((b) => {
+      if (b.dataset.vue === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    history.replaceState(null, '', '#' + v);
+    rendreTout();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.menu button').forEach((b) => b.addEventListener('click', () => afficherVue(b.dataset.vue)));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-aller]');
+    if (b) afficherVue(b.dataset.aller);
+  });
+
+  function rendreTout() {
+    if (!etat.boutique) return;
+    const nouvelles = etat.commandes.filter((c) => c.statut === 'nouvelle').length;
+    const p = $('#pastille-nouvelles');
+    p.hidden = nouvelles === 0; p.textContent = nombre(nouvelles);
+    rendreBandeau();
+    if (etat.vue === 'apercu') rendreApercu();
+    if (etat.vue === 'commandes') rendreCommandes();
+    if (etat.vue === 'produits') rendreProduits();
+    if (etat.vue === 'boutique') { rendreApercuVitrine(); rendrePartage(); }
+    if (etat.vue === 'abonnement') rendreAbonnement();
+  }
+
+  // ------------------------------------------------------------ vue d'ensemble
+  function debutJour(d) { const x = new Date(d || Date.now()); x.setHours(0, 0, 0, 0); return x; }
+  function somme(liste) { return liste.reduce((t, c) => t + Number(c.total || 0), 0); }
+  function compact(n) {
+    if (n >= 1e6) return (Math.round(n / 1e5) / 10).toString().replace('.', ',') + ' M';
+    if (n >= 1e4) return Math.round(n / 1e3) + ' k';
+    return nombre(n);
+  }
+
+  function rendreApercu() {
+    const dev = devise();
+    const valides = etat.commandes.filter((c) => c.statut !== 'annulee');
+    const auj = debutJour();
+    const debut7 = new Date(auj); debut7.setDate(debut7.getDate() - 6);
+    const jour = valides.filter((c) => new Date(c.created_at) >= auj);
+    const sept = valides.filter((c) => new Date(c.created_at) >= debut7);
+    const total7 = somme(sept);
+    $('#k-commandes-jour').textContent = nombre(jour.length);
+    $('#k-ventes-jour').textContent = argent(somme(jour), dev);
+    $('#k-ventes-7').textContent = argent(total7, dev);
+    $('#k-panier').textContent = sept.length ? argent(Math.round(total7 / sept.length), dev) : '—';
+    $('#apercu-date').textContent = majuscule(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()));
+
+    const jours = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(debut7); d.setDate(d.getDate() + i);
+      const f = new Date(d); f.setDate(f.getDate() + 1);
+      const total = somme(valides.filter((c) => { const t = new Date(c.created_at); return t >= d && t < f; }));
+      jours.push({ label: new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(d).replace('.', ''), total, date: d });
+    }
+    rendreGraphique($('#graphique-7'), jours, dev);
+
+    const zone = vider($('#dernieres'));
+    if (!etat.commandes.length) {
+      zone.append(h('div', { class: 'vide' },
+        h('strong', null, 'Pas encore de commande'),
+        'Partagez votre lien pour recevoir les premières.',
+        h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'btn btn-primaire btn-petit', 'data-aller': 'boutique' }, 'Voir mon lien'))));
+      return;
+    }
+    for (const c of etat.commandes.slice(0, 5)) {
+      zone.append(h('div', { class: 'commande-ligne' },
+        h('div', null,
+          h('span', { class: 'mono' }, c.numero), ' ',
+          h('span', null, c.client_nom),
+          h('div', { class: 'petit discret' }, dateCourte.format(new Date(c.created_at)))),
+        h('div', { style: { 'text-align': 'right' } },
+          h('div', { class: 'montant', style: { 'font-weight': '700' } }, argent(c.total, dev)),
+          badge(c.statut))));
+    }
+  }
+
+  function rendreGraphique(zone, jours, dev) {
+    vider(zone);
+    const W = 340, H = 176, bas = 146, haut = 26, n = jours.length, gap = 10;
+    const lb = (W - gap * (n + 1)) / n;
+    const max = Math.max(1, ...jours.map((j) => j.total));
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Ventes des 7 derniers jours' });
+    svg.append(s('line', { x1: 0, x2: W, y1: bas + 0.5, y2: bas + 0.5, stroke: '#E6DED1' }));
+    jours.forEach((j, i) => {
+      const x = gap + i * (lb + gap);
+      const hh = j.total ? Math.max(3, ((bas - haut) * j.total) / max) : 0;
+      const aujourdhui = i === n - 1;
+      if (hh) svg.append(s('rect', { x, y: bas - hh, width: lb, height: hh, rx: 4, fill: aujourdhui ? '#0B6B4F' : '#A9CDBF' },
+        s('title', null, `${j.label} : ${argent(j.total, dev)}`)));
+      if (j.total) svg.append(s('text', { x: x + lb / 2, y: bas - hh - 7, 'text-anchor': 'middle', class: 'valeur' }, compact(j.total)));
+      svg.append(s('text', { x: x + lb / 2, y: bas + 20, 'text-anchor': 'middle' }, aujourdhui ? "auj." : j.label));
+    });
+    zone.append(svg);
+  }
+
+  function badge(statut) {
+    return h('span', { class: 'statut statut-' + statut }, STATUTS[statut] || statut);
+  }
+
+  // ------------------------------------------------------------ commandes
+  const FILTRES = [['toutes', 'Toutes'], ['nouvelle', 'Nouvelles'], ['en_preparation', 'En préparation'], ['livree', 'Livrées'], ['annulee', 'Annulées']];
+
+  function rendreCommandes() {
+    const zf = vider($('#filtres-statut'));
+    for (const [cle, lib] of FILTRES) {
+      const n = cle === 'toutes' ? etat.commandes.length : etat.commandes.filter((c) => c.statut === cle).length;
+      zf.append(h('button', {
+        type: 'button', 'aria-pressed': String(etat.filtre === cle),
+        onclick: () => { etat.filtre = cle; rendreCommandes(); },
+      }, `${lib} · ${nombre(n)}`));
+    }
+    const liste = etat.filtre === 'toutes' ? etat.commandes : etat.commandes.filter((c) => c.statut === etat.filtre);
+    const zone = vider($('#liste-commandes'));
+    if (!liste.length) {
+      zone.append(h('div', { class: 'vide' }, h('strong', null, 'Aucune commande ici'),
+        etat.filtre === 'toutes' ? 'Dès qu\'un client commande, la commande apparaît ici et sur votre WhatsApp.' : 'Changez de filtre pour voir les autres commandes.'));
+      return;
+    }
+    for (const c of liste) zone.append(carteCommande(c));
+  }
+
+  function carteCommande(c) {
+    const dev = devise();
+    const tel = String(c.client_tel || '');
+    const waClient = tel.startsWith('+') ? 'https://wa.me/' + chiffres(tel) : null;
+    const articles = Array.isArray(c.articles) ? c.articles : [];
+    return h('article', { class: 'commande' + (etat.arrivees.has(c.id) ? ' nouvelle-arrivee' : '') },
+      h('div', { class: 'haut' },
+        h('div', null, h('span', { class: 'numero' }, c.numero), h('div', { class: 'quand' }, dateCourte.format(new Date(c.created_at)))),
+        badge(c.statut)),
+      h('p', { class: 'client' }, c.client_nom),
+      h('p', { class: 'coord' },
+        h('a', { href: 'tel:' + tel.replace(/[^\d+]/g, '') }, tel),
+        waClient ? [' · ', h('a', { href: waClient, target: '_blank', rel: 'noopener' }, 'Écrire sur WhatsApp')] : null),
+      c.adresse ? h('p', { class: 'coord' }, c.adresse) : null,
+      h('ul', null, articles.map((a) => h('li', null,
+        h('span', null, `${a.qte} × ${a.nom}`),
+        h('span', null, argent(a.sous_total != null ? a.sous_total : a.prix * a.qte, dev))))),
+      h('div', { class: 'total' }, h('span', null, 'Total'), h('span', null, argent(c.total, dev))),
+      c.note ? h('p', { class: 'note' }, c.note) : null,
+      h('div', { class: 'actions' }, [['en_preparation', 'En préparation'], ['livree', 'Livrée'], ['annulee', 'Annulée']].map(([st, lib]) =>
+        h('button', { type: 'button', class: 'btn btn-ligne btn-petit', 'aria-pressed': String(c.statut === st), onclick: () => changerStatut(c, st) }, lib))));
+  }
+
+  async function changerStatut(c, st) {
+    if (c.statut === st) return;
+    if (st === 'annulee' && !confirm(`Annuler la commande ${c.numero} ?`)) return;
+    const avant = c.statut;
+    c.statut = st; etat.arrivees.delete(c.id); rendreTout();
+    const { error } = await sb.from('commandes').update({ statut: st }).eq('id', c.id);
+    if (error) { c.statut = avant; rendreTout(); toast("Le changement n'a pas été enregistré. Réessayez.", 'erreur'); }
+  }
+
+  // ------------------------------------------------------------ produits
+  function rendreProduits() {
+    const visibles = etat.produits.filter((p) => p.actif).length;
+    $('#produits-compte').textContent = etat.produits.length
+      ? `${nombre(etat.produits.length)} produit${etat.produits.length > 1 ? 's' : ''}, dont ${nombre(visibles)} visible${visibles > 1 ? 's' : ''} dans la boutique.`
+      : 'Ajoutez vos premiers produits.';
+    const zone = vider($('#liste-produits'));
+    if (!etat.produits.length) {
+      zone.append(h('div', { class: 'vide' }, h('strong', null, 'Aucun produit pour le moment'),
+        'Une photo, un nom, un prix : vos clients pourront commander tout de suite.',
+        h('div', { style: { 'margin-top': '14px' } }, h('button', { type: 'button', class: 'btn btn-primaire btn-petit', onclick: () => ouvrirProduit(null) }, 'Ajouter un produit'))));
+      return;
+    }
+    const dev = devise();
+    for (const p of etat.produits) {
+      zone.append(h('div', { class: 'produit-ligne' + (p.actif ? '' : ' masque') },
+        vignette(p.photo_url, p.nom),
+        h('div', null,
+          h('div', { class: 'nom' }, p.nom),
+          h('div', { class: 'meta' }, argent(p.prix, dev), p.categorie ? ' · ' + p.categorie : '', p.actif ? '' : ' · Masqué')),
+        h('div', { style: { display: 'grid', gap: '4px', 'justify-items': 'end' } },
+          h('button', { type: 'button', class: 'btn btn-ligne btn-petit', onclick: () => ouvrirProduit(p) }, 'Modifier'),
+          h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => basculerProduit(p) }, p.actif ? 'Masquer' : 'Afficher'))));
+    }
+  }
+
+  async function basculerProduit(p) {
+    const { error } = await sb.from('produits').update({ actif: !p.actif }).eq('id', p.id);
+    if (error) return toast("Le changement n'a pas été enregistré.", 'erreur');
+    p.actif = !p.actif;
+    toast(p.actif ? 'Produit visible dans la boutique.' : 'Produit masqué.');
+    rendreProduits();
+  }
+
+  let produitEdite = null;
+  let fichierPhoto = null;
+  const fp = $('#form-produit');
+  const dlg = $('#dialog-produit');
+
+  function ouvrirProduit(p) {
+    produitEdite = p || null; fichierPhoto = null;
+    fp.reset();
+    $('#titre-produit').textContent = p ? 'Modifier le produit' : 'Nouveau produit';
+    $('#produit-devise').textContent = DEVISES[devise()].sym;
+    if (p) {
+      fp.nom.value = p.nom; fp.prix.value = String(p.prix);
+      fp.categorie.value = p.categorie || ''; fp.description.value = p.description || '';
+      fp.actif.checked = p.actif;
+    } else fp.actif.checked = true;
+    const v = $('#produit-vignette'); v.replaceWith(Object.assign(vignette(p && p.photo_url, p && p.nom), { id: 'produit-vignette' }));
+    $('#btn-supprimer-produit').hidden = !p;
+    const dl = vider($('#liste-categories'));
+    [...new Set(etat.produits.map((x) => x.categorie).filter(Boolean))].forEach((c) => dl.append(h('option', { value: c })));
+    message($('#produit-message'), '');
+    dlg.showModal();
+  }
+  $('#btn-ajouter-produit').addEventListener('click', () => ouvrirProduit(null));
+  dlg.querySelector('[data-fermer]').addEventListener('click', () => dlg.close());
+
+  $('#produit-fichier').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    fichierPhoto = f;
+    const apercu = h('img', { class: 'vignette', id: 'produit-vignette', alt: '', src: URL.createObjectURL(f) });
+    $('#produit-vignette').replaceWith(apercu);
+  });
+
+  fp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const zone = $('#produit-message');
+    const nom = fp.nom.value.trim();
+    const prixTxt = fp.prix.value.replace(/[\s  .]/g, '');
+    if (!nom) return message(zone, 'Donnez un nom au produit.');
+    if (!/^\d+$/.test(prixTxt)) return message(zone, 'Le prix doit être un nombre entier, sans virgule. Exemple : 12000');
+    const prix = Number(prixTxt);
+    if (prix > 1e11) return message(zone, 'Ce prix est trop grand.');
+    await occupe(fp.querySelector('[type=submit]'), async () => {
+      let photo_url = produitEdite ? produitEdite.photo_url : null;
+      if (fichierPhoto) {
+        const r = await envoyerImage(fichierPhoto);
+        if (r.erreur) return message(zone, r.erreur);
+        photo_url = r.url;
+      }
+      const champs = {
+        nom, prix, photo_url,
+        categorie: fp.categorie.value.trim() || null,
+        description: fp.description.value.trim() || null,
+        actif: fp.actif.checked,
+      };
+      const req = produitEdite
+        ? sb.from('produits').update(champs).eq('id', produitEdite.id).select().single()
+        : sb.from('produits').insert(Object.assign({ boutique_id: etat.boutique.id, ordre: etat.produits.length }, champs)).select().single();
+      const { data, error } = await req;
+      if (error) return message(zone, "Le produit n'a pas été enregistré. Réessayez.");
+      if (produitEdite) Object.assign(produitEdite, data); else etat.produits.push(data);
+      dlg.close();
+      toast('Produit enregistré.');
+      rendreProduits();
+    });
+  });
+
+  $('#btn-supprimer-produit').addEventListener('click', async () => {
+    if (!produitEdite || !confirm(`Supprimer « ${produitEdite.nom} » ? Les anciennes commandes restent gardées.`)) return;
+    const { error } = await sb.from('produits').delete().eq('id', produitEdite.id);
+    if (error) return message($('#produit-message'), "Le produit n'a pas été supprimé.");
+    etat.produits = etat.produits.filter((p) => p.id !== produitEdite.id);
+    dlg.close(); toast('Produit supprimé.'); rendreProduits();
+  });
+
+  // ------------------------------------------------------------ ma boutique
+  const fb = $('#form-boutique');
+  let logoFichier = null;   // nouveau fichier choisi
+  let logoRetire = false;
+  let logoApercu = null;    // URL d'aperçu (blob ou storage)
+
+  function remplirFormBoutique() {
+    const b = etat.boutique;
+    fb.nom.value = b.nom; fb.description.value = b.description || '';
+    fb.ville.value = b.ville || ''; fb.whatsapp.value = b.whatsapp;
+    logoFichier = null; logoRetire = false; logoApercu = urlSure(b.logo_url);
+    const nuancier = vider($('#nuancier'));
+    const actuelle = (b.theme_couleur || '').toUpperCase();
+    COULEURS.forEach((c, i) => {
+      nuancier.append(h('label', null,
+        h('input', { type: 'radio', name: 'theme_couleur', value: c.hex, checked: actuelle === c.hex.toUpperCase() || (i === 0 && !COULEURS.some((x) => x.hex.toUpperCase() === actuelle)) }),
+        h('span', { class: 'pastille-couleur', style: { background: c.hex } }),
+        c.nom));
+    });
+    fb.querySelectorAll('input[name=theme_mode]').forEach((r) => { r.checked = r.value === b.theme_mode; });
+    majLogoVignette();
+  }
+
+  function majLogoVignette() {
+    const src = logoRetire ? null : logoApercu;
+    const v = src && src.startsWith('blob:')
+      ? h('img', { class: 'vignette', alt: '', src })
+      : vignette(src, fb.nom.value);
+    v.id = 'logo-vignette';
+    $('#logo-vignette').replaceWith(v);
+    $('#logo-retirer').hidden = !(logoApercu && !logoRetire);
+  }
+
+  $('#logo-fichier').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    logoFichier = f; logoRetire = false;
+    logoApercu = URL.createObjectURL(f);
+    const img = h('img', { class: 'vignette', id: 'logo-vignette', alt: '', src: logoApercu });
+    $('#logo-vignette').replaceWith(img);
+    $('#logo-retirer').hidden = false;
+    rendreApercuVitrine();
+  });
+  $('#logo-retirer').addEventListener('click', () => {
+    logoFichier = null; logoRetire = true; logoApercu = null;
+    majLogoVignette(); rendreApercuVitrine();
+  });
+  fb.addEventListener('input', () => rendreApercuVitrine());
+  fb.addEventListener('change', () => rendreApercuVitrine());
+
+  function lireFormBoutique() {
+    const coul = fb.querySelector('input[name=theme_couleur]:checked');
+    const mode = fb.querySelector('input[name=theme_mode]:checked');
+    return {
+      nom: fb.nom.value.trim() || etat.boutique.nom,
+      description: fb.description.value.trim(),
+      ville: fb.ville.value.trim(),
+      theme_couleur: coul ? coul.value : etat.boutique.theme_couleur,
+      theme_mode: mode ? mode.value : etat.boutique.theme_mode,
+      logo: logoRetire ? null : logoApercu,
+    };
+  }
+
+  function rendreApercuVitrine() {
+    const zone = $('#apercu-vitrine');
+    if (!zone || etat.vue !== 'boutique') return;
+    const v = lireFormBoutique();
+    const dev = devise();
+    const exemples = etat.produits.filter((p) => p.actif).slice(0, 2);
+    while (exemples.length < 2) exemples.push({ nom: 'Votre produit', prix: 10000, photo_url: null });
+    const logo = v.logo
+      ? h('img', { class: 'v-logo', alt: '', src: v.logo })
+      : h('div', { class: 'v-logo-lettre' }, (v.nom.charAt(0) || '?').toUpperCase());
+    vider(zone).append(h('div', { class: 'vitrine' + (v.theme_mode === 'sombre' ? ' sombre' : ''), style: { '--accent': v.theme_couleur } },
+      h('div', { class: 'v-entete' }, h('div', { class: 'conteneur' },
+        h('div', { class: 'v-identite' }, logo, h('div', null, h('h1', { style: { 'font-size': '20px' } }, v.nom), v.ville ? h('p', null, v.ville) : null)),
+        v.description ? h('p', { class: 'v-description' }, v.description) : null)),
+      h('div', { class: 'v-grille' }, exemples.map((p) => h('div', { class: 'v-produit' },
+        urlSure(p.photo_url) ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: '' }) : h('div', { class: 'v-photo-vide' }, p.nom.charAt(0).toUpperCase()),
+        h('div', { class: 'v-txt' }, h('h3', null, p.nom), h('div', { class: 'v-prix' }, argent(p.prix, dev))),
+        h('button', { type: 'button', class: 'v-ajouter', tabindex: '-1' }, 'Ajouter')))),
+      h('div', { style: { padding: '0 20px 18px' } }, h('button', { type: 'button', class: 'v-commander', tabindex: '-1' }, 'Commander sur WhatsApp'))));
+  }
+
+  fb.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nom = fb.nom.value.trim();
+    const whatsapp = normaliserWhatsapp(fb.whatsapp.value);
+    if (nom.length < 2) return toast('Donnez un nom à votre boutique.', 'erreur');
+    if (!RE_WHATSAPP.test(whatsapp)) return toast('Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +243.', 'erreur');
+    await occupe(fb.querySelector('[type=submit]'), async () => {
+      const v = lireFormBoutique();
+      let logo_url = etat.boutique.logo_url;
+      if (logoRetire) logo_url = null;
+      if (logoFichier) {
+        const r = await envoyerImage(logoFichier);
+        if (r.erreur) return toast(r.erreur, 'erreur');
+        logo_url = r.url;
+      }
+      const { data, error } = await sb.from('boutiques').update({
+        nom, whatsapp, logo_url,
+        description: v.description || null, ville: v.ville || null,
+        theme_couleur: v.theme_couleur, theme_mode: v.theme_mode,
+      }).eq('id', etat.boutique.id).select(COLS_BOUTIQUE).single();
+      if (error) return toast("Les changements n'ont pas été enregistrés. Réessayez.", 'erreur');
+      etat.boutique = data;
+      $('#entete-boutique').textContent = data.nom;
+      remplirFormBoutique();
+      rendreTout();
+      toast('Boutique enregistrée.');
+    });
+  });
+
+  function qrSvg(texte) {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(texte); qr.make();
+    const n = qr.getModuleCount(); const m = 2; const t = n + 2 * m;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    return s('svg', { viewBox: `0 0 ${t} ${t}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code du lien de la boutique' },
+      s('rect', { width: t, height: t, fill: '#fff' }), s('path', { d, fill: '#14110F' }));
+  }
+
+  function rendrePartage() {
+    const lien = lienVitrine(etat.boutique.slug);
+    $('#lien-vitrine').value = lien;
+    $('#btn-partager-wa').href = 'https://wa.me/?text=' + encodeURIComponent(`Commandez chez ${etat.boutique.nom} directement ici : ${lien}`);
+    $('#btn-ouvrir').href = lien;
+    const zq = vider($('#qr-code'));
+    if (window.qrcode) zq.append(qrSvg(lien));
+  }
+
+  $('#btn-copier').addEventListener('click', async () => {
+    const lien = $('#lien-vitrine').value;
+    try { await navigator.clipboard.writeText(lien); }
+    catch (e) { $('#lien-vitrine').select(); document.execCommand('copy'); }
+    toast('Lien copié.');
+  });
+
+  $('#btn-imprimer').addEventListener('click', () => {
+    const lien = lienVitrine(etat.boutique.slug);
+    $('#fiche-nom').textContent = etat.boutique.nom;
+    $('#fiche-lien').textContent = lien.replace(/^https?:\/\//, '');
+    const z = vider($('#fiche-qr-code'));
+    if (window.qrcode) z.append(qrSvg(lien));
+    document.body.classList.add('impression-qr');
+    window.print();
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('impression-qr'));
+
+  // ------------------------------------------------------------ abonnement
+  function etatAbonnement(b) {
+    const maintenant = Date.now();
+    const essai = new Date(b.essai_jusqu_au).getTime();
+    const paye = b.paye_jusqu_au ? new Date(b.paye_jusqu_au).getTime() : 0;
+    const fin = Math.max(essai, paye);
+    return {
+      actif: fin > maintenant,
+      payeActif: paye > maintenant,
+      jours: Math.max(0, Math.ceil((fin - maintenant) / 86400000)),
+      fin: new Date(fin),
+    };
+  }
+
+  function lienPaiement() {
+    const b = etat.boutique;
+    const texte = `Bonjour, je veux payer mon abonnement Yomin Store (${cfg.PRIX_MENSUEL} par mois).\nBoutique : ${b.nom}\nLien : ${lienVitrine(b.slug)}\nE-mail : ${etat.user.email}`;
+    return `https://wa.me/${cfg.WHATSAPP_ABONNEMENT}?text=${encodeURIComponent(texte)}`;
+  }
+
+  function rendreBandeau() {
+    const zone = vider($('#bandeau-abonnement'));
+    const a = etatAbonnement(etat.boutique);
+    if (etat.vue === 'abonnement') return;
+    if (!a.actif) {
+      zone.append(h('div', { class: 'bandeau grave' },
+        h('span', null, 'Votre boutique est en pause : vos clients ne peuvent plus commander.'),
+        h('button', { type: 'button', class: 'btn btn-primaire btn-petit', 'data-aller': 'abonnement' }, 'Rouvrir ma boutique')));
+    } else if (!a.payeActif && a.jours <= 3) {
+      zone.append(h('div', { class: 'bandeau' },
+        h('span', null, `Plus que ${a.jours} jour${a.jours > 1 ? 's' : ''} d'essai gratuit.`),
+        h('button', { type: 'button', class: 'btn btn-ligne btn-petit', 'data-aller': 'abonnement' }, 'Voir l\'abonnement')));
+    }
+  }
+
+  function rendreAbonnement() {
+    const a = etatAbonnement(etat.boutique);
+    let libelle, jours, detail, part;
+    if (a.payeActif) {
+      libelle = 'Abonnement payé';
+      jours = `${a.jours} jour${a.jours > 1 ? 's' : ''}`;
+      detail = `Votre boutique est ouverte jusqu'au ${dateLongue.format(a.fin)}.`;
+      part = Math.min(1, a.jours / 30);
+    } else if (a.actif) {
+      libelle = 'Essai gratuit';
+      jours = `${a.jours} jour${a.jours > 1 ? 's' : ''} restant${a.jours > 1 ? 's' : ''}`;
+      detail = `Votre essai se termine le ${dateLongue.format(a.fin)}. Ensuite, c'est ${cfg.PRIX_MENSUEL} par mois.`;
+      part = Math.min(1, a.jours / 14);
+    } else {
+      libelle = 'Boutique en pause';
+      jours = '0 jour';
+      detail = 'Vos clients ne peuvent plus commander. Payez votre abonnement pour rouvrir tout de suite : vos produits et vos commandes sont gardés.';
+      part = 0;
+    }
+    $('#abo-libelle').textContent = libelle;
+    $('#abo-jours').textContent = jours;
+    $('#abo-detail').textContent = detail;
+    $('#abo-jauge').style.width = Math.round(part * 100) + '%';
+    $('#btn-payer').href = lienPaiement();
+    $('#abo-email').textContent = etat.user.email;
+  }
+
+  // ------------------------------------------------------------ démarrage
+  sb.auth.onAuthStateChange((evenement) => {
+    if (evenement === 'PASSWORD_RECOVERY') { recuperation = true; afficherAuth('nouveau'); }
+    else if (evenement === 'SIGNED_OUT') { arreter(); afficherAuth('connexion'); }
+  });
+
+  (async () => {
+    const { data } = await sb.auth.getSession();
+    const session = data && data.session;
+    if (recuperation && session) return afficherAuth('nouveau');
+    if (session) return demarrer(session.user);
+    afficherAuth(location.hash === '#inscription' ? 'inscription' : 'connexion');
+  })();
+})();
