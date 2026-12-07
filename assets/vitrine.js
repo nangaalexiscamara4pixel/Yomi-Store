@@ -96,7 +96,7 @@
     boutique = r.data;
 
     document.title = boutique.nom + ' · Commander en ligne';
-    const accent = /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#B8285E';
+    const accent = /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#E05A0C';
     for (const el of [racine, dlg]) {
       el.style.setProperty('--accent', accent);
       el.style.setProperty('--accent-heros', accentLisible(accent));
@@ -104,8 +104,8 @@
     if (boutique.theme_mode === 'sombre') {
       racine.classList.add('sombre');
       dlg.classList.add('vitrine', 'sombre');
-      document.body.style.background = '#121514';
-      document.querySelector('meta[name=theme-color]').setAttribute('content', '#121514');
+      document.body.style.background = '#1C1511';
+      document.querySelector('meta[name=theme-color]').setAttribute('content', '#1C1511');
     } else {
       dlg.classList.add('vitrine');
     }

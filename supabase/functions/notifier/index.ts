@@ -27,22 +27,22 @@ function esc(t: unknown): string {
 
 // Gabarit sobre : texte, logo, un seul bouton.
 function gabarit(titre: string, corps: string, bouton: { texte: string; url: string }) {
-  return `<!DOCTYPE html><html lang="fr"><body style="margin:0;background:#F8F6F1;font-family:Arial,Helvetica,sans-serif;color:#121514">
+  return `<!DOCTYPE html><html lang="fr"><body style="margin:0;background:#F8F6F1;font-family:Arial,Helvetica,sans-serif;color:#1C1511">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8F6F1;padding:28px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #E7E3DB;border-radius:14px;border-top:6px solid #D63A72">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #E7E3DB;border-radius:14px;border-top:6px solid #EE7428">
 <tr><td style="padding:24px 28px 0">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="width:32px;height:32px;background:#17583F;border-radius:8px;color:#F8F6F1;font-weight:bold;font-size:17px;text-align:center;vertical-align:middle">Y</td>
+    <td style="width:32px;height:32px;background:#4A2C1E;border-radius:8px;color:#F8F6F1;font-weight:bold;font-size:17px;text-align:center;vertical-align:middle">Y</td>
     <td style="padding-left:10px;font-weight:bold;font-size:17px;letter-spacing:-0.3px">Yomi Store</td>
   </tr></table>
 </td></tr>
 <tr><td style="padding:24px 28px 8px"><h1 style="margin:0;font-size:24px;line-height:1.2;letter-spacing:-0.4px">${titre}</h1></td></tr>
 <tr><td style="padding:8px 28px 8px;font-size:16px;line-height:1.55">${corps}</td></tr>
 <tr><td style="padding:16px 28px 28px">
-  <a href="${esc(bouton.url)}" style="display:inline-block;background:#17583F;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:10px">${esc(bouton.texte)}</a>
+  <a href="${esc(bouton.url)}" style="display:inline-block;background:#4A2C1E;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:10px">${esc(bouton.texte)}</a>
 </td></tr>
 </table>
-<p style="font-size:12px;color:#67706B;margin:16px 0 0">Yomi Store · Vos commandes arrivent sur WhatsApp.</p>
+<p style="font-size:12px;color:#76695F;margin:16px 0 0">Yomi Store · Vos commandes arrivent sur WhatsApp.</p>
 </td></tr></table></body></html>`;
 }
 
@@ -72,9 +72,9 @@ async function bienvenue(id: string) {
   if (!email) return 'sans_email';
   const lien = `${SITE_URL}/b/${b.slug}`;
   const corps = `<p style="margin:0 0 14px">Votre boutique <b>${esc(b.nom)}</b> est en ligne. Voici votre lien à partager :</p>
-<p style="margin:0 0 14px"><a href="${esc(lien)}" style="color:#17583F;font-weight:bold">${esc(lien.replace(/^https?:\/\//, ''))}</a></p>
+<p style="margin:0 0 14px"><a href="${esc(lien)}" style="color:#4A2C1E;font-weight:bold">${esc(lien.replace(/^https?:\/\//, ''))}</a></p>
 <p style="margin:0 0 14px">Ajoutez maintenant vos produits avec une photo et un prix. Chaque commande arrivera sur votre WhatsApp et dans votre tableau de bord.</p>
-<p style="margin:0;color:#67706B">Vous avez 14 jours gratuits. Ensuite, c'est 10 $ par mois.</p>`;
+<p style="margin:0;color:#76695F">Vous avez 14 jours gratuits. Ensuite, c'est 10 $ par mois.</p>`;
   await envoyer(email, `Bienvenue sur Yomi Store, ${b.nom}`, gabarit('Votre boutique est prête', corps, { texte: 'Ajouter mes produits', url: `${SITE_URL}/app.html#produits` }));
   return 'envoye';
 }

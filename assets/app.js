@@ -227,6 +227,8 @@
     ecran('ecran-tableau');
     $('#bas-menu').hidden = false;
     $('#entete-boutique').textContent = etat.boutique.nom;
+    const voir = $('#voir-boutique');
+    voir.href = lienVitrine(etat.boutique.slug); voir.hidden = false;
     await Promise.all([chargerProduits(), chargerCommandes()]);
     ecouterCommandes();
     remplirFormBoutique();
@@ -366,7 +368,7 @@
       const x = gap + i * (lb + gap);
       const hh = j.total ? Math.max(3, ((bas - haut) * j.total) / max) : 0;
       const aujourdhui = i === n - 1;
-      if (hh) svg.append(s('rect', { x, y: bas - hh, width: lb, height: hh, rx: 4, fill: aujourdhui ? '#17583F' : '#B9D3C4' },
+      if (hh) svg.append(s('rect', { x, y: bas - hh, width: lb, height: hh, rx: 4, fill: aujourdhui ? '#4A2C1E' : '#E4CFBD' },
         s('title', null, `${j.label} : ${argent(j.total, dev)}`)));
       if (j.total) svg.append(s('text', { x: x + lb / 2, y: bas - hh - 7, 'text-anchor': 'middle', class: 'valeur' }, compact(j.total)));
       svg.append(s('text', { x: x + lb / 2, y: bas + 20, 'text-anchor': 'middle' }, aujourdhui ? "auj." : j.label));
@@ -650,6 +652,7 @@
       if (error) return toast("Les changements n'ont pas été enregistrés. Réessayez.", 'erreur');
       etat.boutique = data;
       $('#entete-boutique').textContent = data.nom;
+      $('#voir-boutique').href = lienVitrine(data.slug);
       remplirFormBoutique();
       rendreTout();
       toast('Boutique enregistrée.');
@@ -663,7 +666,7 @@
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
     return s('svg', { viewBox: `0 0 ${t} ${t}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code du lien de la boutique' },
-      s('rect', { width: t, height: t, fill: '#fff' }), s('path', { d, fill: '#121514' }));
+      s('rect', { width: t, height: t, fill: '#fff' }), s('path', { d, fill: '#1C1511' }));
   }
 
   function rendrePartage() {

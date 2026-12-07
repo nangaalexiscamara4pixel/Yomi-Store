@@ -19,14 +19,14 @@
 
   // Couleurs proposées aux commerçants pour leur vitrine (texte blanc lisible sur chacune)
   const COULEURS = [
-    { nom: "Rose bissap", hex: "#B8285E" },
-    { nom: "Vert Fouta", hex: "#17583F" },
+    { nom: "Orange mangue", hex: "#E05A0C" },
+    { nom: "Chocolat", hex: "#4A2C1E" },
     { nom: "Bleu Kaloum", hex: "#1D5A7A" },
     { nom: "Latérite", hex: "#A6452A" },
     { nom: "Indigo lèppi", hex: "#2B3F73" },
     { nom: "Noix de kola", hex: "#8A5A12" },
-    { nom: "Mangue verte", hex: "#4D6B1A" },
-    { nom: "Nuit", hex: "#121514" },
+    { nom: "Corail", hex: "#D9483B" },
+    { nom: "Nuit", hex: "#1C1511" },
   ];
 
   const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -108,10 +108,10 @@
   // Couleur des boutons sur fond vert nuit : une teinte trop sombre devient rose.
   function accentLisible(hex) {
     const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
-    if (!m) return "#C8336B";
+    if (!m) return "#E05A0C";
     const n = parseInt(m[1], 16);
     const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-    return l < 0.12 ? "#C8336B" : hex;
+    return l < 0.25 ? "#E05A0C" : hex;
   }
 
   function delai(ms) { return new Promise((r) => setTimeout(r, ms)); }
