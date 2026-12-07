@@ -22,3 +22,7 @@ Secrets facultatifs : `EMAIL_FROM` (ex. `Yomin Store <commandes@votre-domaine.co
 ## Logo
 
 `assets/symbole.svg` est un symbole provisoire. Remplacez-le par le vrai logo (même nom de fichier).
+
+## En ligne
+
+https://yomin-store.vercel.app · chaque envoi sur `main` redéploie le site automatiquement.
