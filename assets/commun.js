@@ -5,35 +5,34 @@
   const cfg = window.YOMI_CONFIG;
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
 
+  // Proposées dans le formulaire, dans cet ordre. Les autres restent lisibles pour d’anciennes boutiques.
   const DEVISES = {
-    CDF: { nom: 'Franc congolais', sym: 'FC' },
-    USD: { nom: 'Dollar américain', sym: '$' },
-    XAF: { nom: 'Franc CFA (Afrique centrale)', sym: 'FCFA' },
-    XOF: { nom: "Franc CFA (Afrique de l'Ouest)", sym: 'FCFA' },
-    KES: { nom: 'Shilling kényan', sym: 'KSh' },
-    RWF: { nom: 'Franc rwandais', sym: 'FRw' },
-    UGX: { nom: 'Shilling ougandais', sym: 'USh' },
-    TZS: { nom: 'Shilling tanzanien', sym: 'TSh' },
-    BIF: { nom: 'Franc burundais', sym: 'FBu' },
-    NGN: { nom: 'Naira nigérian', sym: '₦' },
-    GHS: { nom: 'Cedi ghanéen', sym: 'GH₵' },
+    GNF: { nom: "Franc guinéen", sym: "GNF" },
+    USD: { nom: "Dollar américain", sym: "$" },
+    EUR: { nom: "Euro", sym: "€" },
+    XOF: { nom: "Franc CFA (Sénégal, Mali, Côte d’Ivoire…)", sym: "FCFA" },
+    SLE: { nom: "Leone (Sierra Leone)", sym: "Le" },
+    LRD: { nom: "Dollar libérien", sym: "L$" },
   };
+  const ANCIENNES = { CDF: "FC", XAF: "FCFA", KES: "KSh", RWF: "FRw", UGX: "USh", TZS: "TSh", BIF: "FBu", NGN: "₦", GHS: "GH₵" };
+  function symbole(devise) { return (DEVISES[devise] && DEVISES[devise].sym) || ANCIENNES[devise] || devise || ""; }
 
+  // Couleurs proposées aux commerçants pour leur vitrine (texte blanc lisible sur chacune)
   const COULEURS = [
-    { nom: 'Malachite', hex: '#0B6B4F' },
-    { nom: 'Encre', hex: '#14110F' },
-    { nom: 'Bleu nuit', hex: '#1F4E79' },
-    { nom: 'Lagon', hex: '#0E6E78' },
-    { nom: 'Olive', hex: '#4A6B1E' },
-    { nom: 'Brique', hex: '#A8392A' },
-    { nom: 'Safran', hex: '#A35F0A' },
-    { nom: 'Café', hex: '#6B4F2A' },
+    { nom: "Vert Fouta", hex: "#0F6B43" },
+    { nom: "Rose bissap", hex: "#B8285E" },
+    { nom: "Bleu Kaloum", hex: "#1D5A7A" },
+    { nom: "Latérite", hex: "#A6452A" },
+    { nom: "Indigo lèppi", hex: "#2B3F73" },
+    { nom: "Noix de kola", hex: "#8A5A12" },
+    { nom: "Mangue verte", hex: "#4D6B1A" },
+    { nom: "Nuit", hex: "#1C1416" },
   ];
 
   const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-  // 36 000 FC · 12 $ — espaces insécables pour que le montant ne se coupe jamais
+  // 65 000 GNF · 12 $ — espaces insécables pour que le montant ne se coupe jamais
   function argent(n, devise) {
-    const sym = (DEVISES[devise] || { sym: devise || '' }).sym;
+    const sym = symbole(devise);
     return nf.format(Number(n) || 0).replace(/[  \s]/g, ' ') + ' ' + sym;
   }
   function nombre(n) {
@@ -112,5 +111,5 @@
   const dateCourte = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const dateLongue = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  window.Y = { sb, cfg, DEVISES, COULEURS, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, JOURS, dateCourte, dateLongue };
+  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, JOURS, dateCourte, dateLongue };
 })();

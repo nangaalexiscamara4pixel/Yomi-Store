@@ -58,12 +58,12 @@
     boutique = r.data;
 
     document.title = boutique.nom + ' · Commander en ligne';
-    racine.style.setProperty('--accent', /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#0B6B4F');
+    racine.style.setProperty('--accent', /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#0F6B43');
     if (boutique.theme_mode === 'sombre') {
       racine.classList.add('sombre');
       dlg.classList.add('vitrine', 'sombre');
-      document.body.style.background = '#14110F';
-      document.querySelector('meta[name=theme-color]').setAttribute('content', '#14110F');
+      document.body.style.background = '#1C1416';
+      document.querySelector('meta[name=theme-color]').setAttribute('content', '#1C1416');
     } else {
       dlg.classList.add('vitrine');
     }

@@ -9,7 +9,7 @@
   <link rel="icon" href="/assets/symbole.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Figtree:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600..700;1,9..144,500..600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
@@ -68,8 +68,8 @@
       <h1>Votre boutique</h1>
       <p class="sous">Trois informations, et c'est prêt.</p>
       <div id="assistant-message"></div>
-      <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" placeholder="Pâtisserie Mama Lily" required></label>
-      <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" placeholder="+243 971 000 000" required><span class="aide">Avec l'indicatif du pays. C'est là que les commandes arrivent.</span></label>
+      <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" placeholder="Chez Hadja Mariama" required></label>
+      <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" placeholder="+224 620 00 00 00" required><span class="aide">Avec l'indicatif du pays. C'est là que les commandes arrivent.</span></label>
       <label class="champ"><span>Devise</span><select name="devise" id="choix-devise"></select></label>
       <label class="champ"><span>Votre lien</span>
         <div class="lien-apercu"><span id="domaine-lien"></span><input type="text" name="slug" maxlength="30" autocapitalize="off" spellcheck="false" required></div>
@@ -144,7 +144,7 @@
         <form id="form-boutique" class="carte" novalidate>
           <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" required></label>
           <label class="champ"><span>Description</span><textarea name="description" maxlength="500" placeholder="Ce que vous vendez, vos heures d'ouverture, la livraison…"></textarea></label>
-          <label class="champ"><span>Ville et quartier</span><input type="text" name="ville" maxlength="80" placeholder="Lubumbashi · Kenya"></label>
+          <label class="champ"><span>Ville et quartier</span><input type="text" name="ville" maxlength="80" placeholder="Conakry · Kipé"></label>
           <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" required></label>
           <div class="champ"><span>Logo</span>
             <div class="photo-choix">
@@ -199,7 +199,7 @@
         <div class="jauge"><div id="abo-jauge"></div></div>
         <p id="abo-detail"></p>
         <a class="btn btn-primaire btn-large" id="btn-payer" target="_blank" rel="noopener" style="margin-top:20px">Payer mon abonnement</a>
-        <p class="petit discret" style="margin-top:12px">Le bouton ouvre WhatsApp avec un message prêt. Notre équipe vous indique comment payer par mobile money, puis active votre mois.</p>
+        <p class="petit discret" style="margin-top:12px">Le bouton ouvre WhatsApp avec un message prêt. On vous envoie le numéro Orange Money ou MTN MoMo, et votre mois est activé dès réception.</p>
       </div>
       <div class="carte bloc">
         <p class="petit discret">Connecté avec</p>

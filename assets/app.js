@@ -1,6 +1,6 @@
 // Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
-  const { sb, cfg, DEVISES, COULEURS, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, dateCourte, dateLongue } = window.Y;
+  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   const COLS_BOUTIQUE = 'id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
@@ -29,7 +29,7 @@
     try { return await fn(); } finally { btn.disabled = false; btn.textContent = texte; }
   }
   function lienVitrine(slug) { return location.origin + '/b/' + slug; }
-  function devise() { return etat.boutique ? etat.boutique.devise : 'CDF'; }
+  function devise() { return etat.boutique ? etat.boutique.devise : 'GNF'; }
   function majuscule(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 
   function traduireErreurAuth(e) {
@@ -186,7 +186,7 @@
     ecran('ecran-assistant');
     const sel = $('#choix-devise'); vider(sel);
     for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.nom} (${d.sym})`));
-    sel.value = 'CDF';
+    sel.value = 'GNF';
     $('#domaine-lien').textContent = location.host + '/b/';
     message($('#assistant-message'), '');
   }
@@ -203,7 +203,7 @@
     const whatsapp = normaliserWhatsapp(fa.whatsapp.value);
     const slug = fa.slug.value.trim().replace(/^-+|-+$/g, '');
     if (nom.length < 2) return message(zone, 'Donnez un nom à votre boutique.');
-    if (!RE_WHATSAPP.test(whatsapp)) return message(zone, 'Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +243 971 000 000.');
+    if (!RE_WHATSAPP.test(whatsapp)) return message(zone, 'Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +224 620 00 00 00.');
     if (!RE_SLUG.test(slug)) return message(zone, 'Le lien doit avoir de 3 à 30 caractères : lettres minuscules, chiffres et tirets.');
     await occupe(fa.querySelector('[type=submit]'), async () => {
       const { data, error } = await sb.from('boutiques')
@@ -361,12 +361,12 @@
     const lb = (W - gap * (n + 1)) / n;
     const max = Math.max(1, ...jours.map((j) => j.total));
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Ventes des 7 derniers jours' });
-    svg.append(s('line', { x1: 0, x2: W, y1: bas + 0.5, y2: bas + 0.5, stroke: '#E6DED1' }));
+    svg.append(s('line', { x1: 0, x2: W, y1: bas + 0.5, y2: bas + 0.5, stroke: '#EADDD6' }));
     jours.forEach((j, i) => {
       const x = gap + i * (lb + gap);
       const hh = j.total ? Math.max(3, ((bas - haut) * j.total) / max) : 0;
       const aujourdhui = i === n - 1;
-      if (hh) svg.append(s('rect', { x, y: bas - hh, width: lb, height: hh, rx: 4, fill: aujourdhui ? '#0B6B4F' : '#A9CDBF' },
+      if (hh) svg.append(s('rect', { x, y: bas - hh, width: lb, height: hh, rx: 4, fill: aujourdhui ? '#0F6B43' : '#B3D6C2' },
         s('title', null, `${j.label} : ${argent(j.total, dev)}`)));
       if (j.total) svg.append(s('text', { x: x + lb / 2, y: bas - hh - 7, 'text-anchor': 'middle', class: 'valeur' }, compact(j.total)));
       svg.append(s('text', { x: x + lb / 2, y: bas + 20, 'text-anchor': 'middle' }, aujourdhui ? "auj." : j.label));
@@ -475,7 +475,7 @@
     produitEdite = p || null; fichierPhoto = null;
     fp.reset();
     $('#titre-produit').textContent = p ? 'Modifier le produit' : 'Nouveau produit';
-    $('#produit-devise').textContent = DEVISES[devise()].sym;
+    $('#produit-devise').textContent = symbole(devise());
     if (p) {
       fp.nom.value = p.nom; fp.prix.value = String(p.prix);
       fp.categorie.value = p.categorie || ''; fp.description.value = p.description || '';
@@ -630,7 +630,7 @@
     const nom = fb.nom.value.trim();
     const whatsapp = normaliserWhatsapp(fb.whatsapp.value);
     if (nom.length < 2) return toast('Donnez un nom à votre boutique.', 'erreur');
-    if (!RE_WHATSAPP.test(whatsapp)) return toast('Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +243.', 'erreur');
+    if (!RE_WHATSAPP.test(whatsapp)) return toast('Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +224.', 'erreur');
     await occupe(fb.querySelector('[type=submit]'), async () => {
       const v = lireFormBoutique();
       let logo_url = etat.boutique.logo_url;
@@ -661,7 +661,7 @@
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
     return s('svg', { viewBox: `0 0 ${t} ${t}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code du lien de la boutique' },
-      s('rect', { width: t, height: t, fill: '#fff' }), s('path', { d, fill: '#14110F' }));
+      s('rect', { width: t, height: t, fill: '#fff' }), s('path', { d, fill: '#1C1416' }));
   }
 
   function rendrePartage() {
