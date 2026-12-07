@@ -1,7 +1,7 @@
 // Yomi Store · vitrine publique (/b/nom-de-la-boutique)
 // Tout texte venant du commerçant ou du client est affiché comme du texte (h() → nœuds texte).
 (function () {
-  const { sb, argent, h, vider, urlSure, chiffres, toast, delai } = window.Y;
+  const { sb, argent, h, s, vider, urlSure, chiffres, toast, delai, accentLisible } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   const COLS = 'id,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au';
@@ -24,6 +24,7 @@
   let boutique = null;
   let produits = [];
   let categorie = null;
+  let recherche = '';
   let panier = new Map(); // id -> quantité
   const clePanier = 'yomi:panier:' + slug;
   const cleClient = 'yomi:client';
@@ -31,6 +32,25 @@
   const racine = $('#vitrine');
   const dlg = $('#dialog-panier');
   const fc = $('#form-commande');
+
+  // ------------------------------------------------------------ icônes (traits fins)
+  const ICONES = {
+    panier: [['path', 'M3 4h2.2l2.1 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.5L20.6 8H6.1'], ['circle', 10, 20, 1.3], ['circle', 17, 20, 1.3]],
+    recherche: [['circle', 11, 11, 6.5], ['path', 'M20 20l-4.2-4.2']],
+    fleche: [['path', 'M5 12h14'], ['path', 'M13 6l6 6-6 6']],
+    lieu: [['path', 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'], ['circle', 12, 9.5, 2.5]],
+    bulle: [['path', 'M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5 4z'], ['path', 'M8 9h8'], ['path', 'M8 12h5']],
+    carte: [['path', 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'], ['path', 'M3 10h18'], ['path', 'M7 15h3']],
+    main: [['path', 'M12 3v4'], ['path', 'M5.6 5.6l2.8 2.8'], ['path', 'M18.4 5.6l-2.8 2.8'], ['path', 'M7 14l5 6 5-6-5-3z']],
+    coeur: [['path', 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z']],
+  };
+  function icone(nom, taille) {
+    const t = taille || 20;
+    return s('svg', { viewBox: '0 0 24 24', width: t, height: t, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ico' },
+      ICONES[nom].map(([tag, a, b, c]) => (tag === 'path' ? s('path', { d: a }) : s('circle', { cx: a, cy: b, r: c }))));
+  }
+
+  const sansAccent = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   function ouverte(b) {
     const fin = Math.max(new Date(b.essai_jusqu_au).getTime(), b.paye_jusqu_au ? new Date(b.paye_jusqu_au).getTime() : 0);
@@ -40,12 +60,18 @@
   function afficherMessage(titre, texte) {
     vider(racine).append(
       h('div', { class: 'v-message' }, h('h1', null, titre), h('p', { class: 'discret' }, texte)),
-      piedDePage());
+      h('footer', { class: 'v-pied-simple' },
+        h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomi Store')));
   }
 
-  function piedDePage() {
-    return h('footer', { class: 'v-pied' },
-      h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomi Store'));
+  function logoDe(b) {
+    return urlSure(b.logo_url)
+      ? h('img', { class: 'v-logo', src: urlSure(b.logo_url), alt: '' })
+      : h('div', { class: 'v-logo-lettre', 'aria-hidden': 'true' }, (b.nom.charAt(0) || '?').toUpperCase());
+  }
+
+  function lienWhatsapp(texte) {
+    return `https://wa.me/${chiffres(boutique.whatsapp)}?text=${encodeURIComponent(texte)}`;
   }
 
   // ------------------------------------------------------------ chargement
@@ -58,7 +84,11 @@
     boutique = r.data;
 
     document.title = boutique.nom + ' · Commander en ligne';
-    racine.style.setProperty('--accent', /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#17583F');
+    const accent = /^#[0-9a-f]{6}$/i.test(boutique.theme_couleur) ? boutique.theme_couleur : '#B8285E';
+    for (const el of [racine, dlg]) {
+      el.style.setProperty('--accent', accent);
+      el.style.setProperty('--accent-heros', accentLisible(accent));
+    }
     if (boutique.theme_mode === 'sombre') {
       racine.classList.add('sombre');
       dlg.classList.add('vitrine', 'sombre');
@@ -67,7 +97,6 @@
     } else {
       dlg.classList.add('vitrine');
     }
-    dlg.style.setProperty('--accent', racine.style.getPropertyValue('--accent'));
     dlg.style.minHeight = '0'; dlg.style.paddingBottom = '0';
 
     const { data: prods, error } = await sb.from('produits')
@@ -109,61 +138,172 @@
   }
 
   // ------------------------------------------------------------ affichage
+  function categories() {
+    const vues = new Map();
+    for (const p of produits) {
+      if (!p.categorie) continue;
+      const c = vues.get(p.categorie) || { nom: p.categorie, nb: 0, photo: null };
+      c.nb += 1;
+      if (!c.photo && urlSure(p.photo_url)) c.photo = urlSure(p.photo_url);
+      vues.set(p.categorie, c);
+    }
+    return [...vues.values()];
+  }
+
+  function collage(b) {
+    const photos = produits.map((p) => ({ url: urlSure(p.photo_url), nom: p.nom })).filter((p) => p.url).slice(0, 3);
+    if (!photos.length) {
+      return h('div', { class: 'v-collage-logo', 'aria-hidden': 'true' },
+        urlSure(b.logo_url) ? h('img', { src: urlSure(b.logo_url), alt: '' }) : h('span', null, (b.nom.charAt(0) || '?').toUpperCase()));
+    }
+    return h('div', { class: 'v-collage n' + photos.length },
+      photos.map((p, i) => h('img', { src: p.url, alt: p.nom, loading: i ? 'lazy' : 'eager' })));
+  }
+
   function rendre() {
     const b = boutique;
-    const logo = urlSure(b.logo_url)
-      ? h('img', { class: 'v-logo', src: urlSure(b.logo_url), alt: '' })
-      : h('div', { class: 'v-logo-lettre', 'aria-hidden': 'true' }, (b.nom.charAt(0) || '?').toUpperCase());
+    const cats = categories();
+    const avecRecherche = produits.length > 4;
+    const nbProduits = produits.length;
 
-    const cats = [...new Set(produits.map((p) => p.categorie).filter(Boolean))];
-    vider(racine).append(...[
-      h('header', { class: 'v-entete' }, h('div', { class: 'conteneur' },
-        h('div', { class: 'v-identite' }, logo, h('div', null, h('h1', null, b.nom), b.ville ? h('p', null, b.ville) : null)),
-        b.description ? h('p', { class: 'v-description' }, b.description) : null)),
-      !ouverte(b) ? h('div', { class: 'conteneur' }, h('div', { class: 'message message-erreur', style: { 'margin-top': '16px' } },
-        'Cette boutique ne prend pas de commandes en ce moment. Contactez-la directement sur WhatsApp.')) : null,
-      cats.length > 1 ? h('nav', { class: 'v-cats', 'aria-label': 'Catégories', id: 'cats' }) : null,
-      h('main', { class: 'v-grille', id: 'grille' }),
-      piedDePage(),
-      h('div', { class: 'v-barre', id: 'barre', hidden: true },
-        h('button', { type: 'button', onclick: ouvrirPanier }, h('span', { id: 'barre-n' }), h('span', { id: 'barre-total' }))),
-    ].filter(Boolean));
+    const entete = h('header', { class: 'v-entete' + (avecRecherche ? '' : ' sans-recherche') }, h('div', { class: 'v-cadre' },
+      h('a', { class: 'v-marque', href: '#haut' }, logoDe(b), h('span', null, b.nom)),
+      avecRecherche ? h('label', { class: 'v-recherche' },
+        icone('recherche', 18),
+        h('span', { class: 'sr-only' }, 'Rechercher un produit'),
+        h('input', { type: 'search', placeholder: 'Rechercher un produit', autocomplete: 'off', oninput: (e) => { recherche = e.target.value; rendreGrille(); } })) : null,
+      h('button', { type: 'button', class: 'v-btn-panier', 'aria-label': 'Voir le panier', onclick: () => { if (panier.size) ouvrirPanier(); else toast('Votre panier est vide.'); } },
+        icone('panier', 22), h('span', { class: 'v-pastille', id: 'pastille', hidden: true }))));
+
+    const heros = h('section', { class: 'v-cadre v-heros-zone', id: 'haut' }, h('div', { class: 'v-heros' },
+      h('div', { class: 'v-heros-txt' },
+        h('p', { class: 'v-eyebrow' }, b.ville ? 'Boutique en ligne · ' + b.ville : 'Boutique en ligne'),
+        h('h1', null, b.nom),
+        b.description ? h('p', { class: 'v-heros-desc' }, b.description) : null,
+        h('div', { class: 'v-heros-actions' },
+          h('a', { class: 'v-btn v-btn-accent', href: '#produits' }, 'Voir les produits', icone('fleche', 18)),
+          h('a', { class: 'v-btn v-btn-ligne', href: lienWhatsapp('Bonjour ' + b.nom + ', '), target: '_blank', rel: 'noopener' }, 'Écrire à la boutique')),
+        h('ul', { class: 'v-heros-points' },
+          nbProduits ? h('li', null, nbProduits + (nbProduits > 1 ? ' produits' : ' produit')) : null,
+          cats.length > 1 ? h('li', null, cats.length + ' catégories') : null,
+          h('li', null, 'Commande par WhatsApp'))),
+      collage(b)));
+
+    const avertissement = !ouverte(b) ? h('div', { class: 'v-cadre' }, h('div', { class: 'message message-erreur', style: { 'margin-top': '16px' } },
+      'Cette boutique ne prend pas de commandes en ce moment. Contactez-la directement sur WhatsApp.')) : null;
+
+    const univers = cats.length > 1 ? h('section', { class: 'v-cadre v-section' },
+      h('div', { class: 'v-titre' }, h('h2', null, 'Explorez nos univers'), h('p', null, 'Touchez une catégorie pour voir ses produits.')),
+      h('div', { class: 'v-univers', id: 'univers' })) : null;
+
+    const listeProduits = h('section', { class: 'v-cadre v-section', id: 'produits' },
+      h('div', { class: 'v-titre v-titre-ligne' },
+        h('div', null, h('h2', { id: 'titre-produits' }), h('p', { id: 'compte-produits' })),
+        cats.length > 1 ? h('nav', { class: 'v-cats', 'aria-label': 'Catégories', id: 'cats' }) : null),
+      h('div', { class: 'v-grille', id: 'grille' }));
+
+    const avantages = h('section', { class: 'v-avantages' }, h('div', { class: 'v-cadre' },
+      [['bulle', 'Commande sur WhatsApp', 'Votre panier arrive tout prêt chez la boutique.'],
+        ['carte', 'Paiement direct', 'Mobile money ou espèces, à voir avec la boutique.'],
+        ['main', 'Contact direct', 'Vous parlez au vendeur, sans intermédiaire.'],
+        b.ville ? ['lieu', 'Basée à ' + b.ville, 'Demandez la livraison dans votre quartier.'] : ['coeur', 'Panier gardé', 'Votre sélection reste sur ce téléphone.'],
+      ].map(([ico, titre, texte]) => h('div', { class: 'v-avantage' },
+        h('span', { class: 'v-a-ico' }, icone(ico, 22)),
+        h('div', null, h('strong', null, titre), h('span', null, texte))))));
+
+    const contact = h('section', { class: 'v-cadre v-contact' }, h('div', { class: 'v-contact-boite' },
+      h('div', null, h('h2', null, 'Une question avant de commander ?'),
+        h('p', null, 'Écrivez à ' + b.nom + ' sur WhatsApp. On vous répond directement.')),
+      h('a', { class: 'v-btn v-btn-plein', href: lienWhatsapp('Bonjour ' + b.nom + ', j\'ai une question : '), target: '_blank', rel: 'noopener' }, 'Poser ma question', icone('fleche', 18))));
+
+    const pied = h('footer', { class: 'v-pied' }, h('div', { class: 'v-cadre' },
+      h('div', { class: 'v-pied-haut' },
+        h('div', { class: 'v-pied-marque' },
+          h('div', { class: 'v-pied-nom' }, logoDe(b), h('span', null, b.nom)),
+          b.description ? h('p', null, b.description) : null),
+        h('div', { class: 'v-pied-col' }, h('h3', null, 'Contact'),
+          h('a', { href: lienWhatsapp('Bonjour ' + b.nom + ', '), target: '_blank', rel: 'noopener' }, 'WhatsApp +' + chiffres(b.whatsapp)),
+          b.ville ? h('p', null, b.ville) : null),
+        h('div', { class: 'v-pied-col' }, h('h3', null, 'Comment commander'),
+          h('p', null, '1. Ajoutez vos articles au panier'),
+          h('p', null, '2. Donnez votre nom et votre adresse'),
+          h('p', null, '3. Envoyez la commande sur WhatsApp'))),
+      h('div', { class: 'v-pied-bas' },
+        h('span', null, '© ' + new Date().getFullYear() + ' ' + b.nom),
+        h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomi Store'))));
+
+    const barre = h('div', { class: 'v-barre', id: 'barre', hidden: true },
+      h('button', { type: 'button', onclick: ouvrirPanier },
+        h('span', { class: 'v-barre-g' }, icone('panier', 20), h('span', { id: 'barre-n' })),
+        h('span', { id: 'barre-total' })));
+
+    vider(racine).append(...[entete, avertissement, heros, univers, listeProduits, avantages, contact, pied, barre].filter(Boolean));
     if (cats.length > 1) rendreCats(cats);
     rendreGrille(); rendreBarre();
   }
 
+  function choisirCategorie(cat, defiler) {
+    categorie = categorie === cat ? null : cat;
+    rendreCats(categories());
+    rendreGrille();
+    if (defiler) $('#produits').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function rendreCats(cats) {
-    const z = vider($('#cats'));
-    [[null, 'Tout'], ...cats.map((c) => [c, c])].forEach(([val, lib]) => {
-      z.append(h('button', { type: 'button', 'aria-pressed': String(categorie === val), onclick: () => { categorie = val; rendreCats(cats); rendreGrille(); } }, lib));
-    });
+    const z = $('#cats');
+    if (z) {
+      vider(z);
+      [[null, 'Tout'], ...cats.map((c) => [c.nom, c.nom])].forEach(([val, lib]) => {
+        z.append(h('button', { type: 'button', 'aria-pressed': String(categorie === val), onclick: () => { categorie = val; rendreCats(cats); rendreGrille(); } }, lib));
+      });
+    }
+    const u = $('#univers');
+    if (u) {
+      vider(u);
+      for (const c of cats) {
+        u.append(h('button', { type: 'button', class: 'v-carte-univers', 'aria-pressed': String(categorie === c.nom), onclick: () => choisirCategorie(c.nom, true) },
+          h('span', { class: 'v-u-img' }, c.photo ? h('img', { src: c.photo, alt: '', loading: 'lazy' }) : c.nom.charAt(0).toUpperCase()),
+          h('span', { class: 'v-u-nom' }, c.nom),
+          h('span', { class: 'v-u-nb' }, c.nb + (c.nb > 1 ? ' articles' : ' article'))));
+      }
+    }
   }
 
   function rendreGrille() {
     const z = vider($('#grille'));
-    const liste = categorie ? produits.filter((p) => p.categorie === categorie) : produits;
+    const q = sansAccent(recherche.trim());
+    let liste = categorie ? produits.filter((p) => p.categorie === categorie) : produits;
+    if (q) liste = liste.filter((p) => sansAccent(p.nom + ' ' + (p.description || '') + ' ' + (p.categorie || '')).includes(q));
+
+    const titre = $('#titre-produits');
+    if (titre) titre.textContent = categorie || 'Tous nos produits';
+    const compte = $('#compte-produits');
+    if (compte) compte.textContent = liste.length + (liste.length > 1 ? ' articles' : ' article') + (q ? ' pour « ' + recherche.trim() + ' »' : '');
+
     if (!liste.length) {
-      z.style.display = 'block';
-      z.append(h('div', { class: 'v-message', style: { margin: '30px auto' } }, h('p', { class: 'discret' }, 'Aucun produit pour le moment.')));
+      z.classList.add('vide');
+      z.append(h('div', { class: 'v-vide' }, h('p', null, q ? 'Aucun produit ne correspond à votre recherche.' : 'Aucun produit pour le moment.')));
       return;
     }
-    z.style.display = '';
+    z.classList.remove('vide');
     const actif = ouverte(boutique);
     for (const p of liste) {
-      const q = panier.get(p.id) || 0;
+      const qte = panier.get(p.id) || 0;
       const photo = urlSure(p.photo_url)
         ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: p.nom, loading: 'lazy' })
         : h('div', { class: 'v-photo-vide', 'aria-hidden': 'true' }, p.nom.charAt(0).toUpperCase());
       let action = null;
       if (actif) {
-        action = q === 0
-          ? h('button', { type: 'button', class: 'v-ajouter', onclick: () => changer(p.id, 1) }, 'Ajouter')
+        action = qte === 0
+          ? h('button', { type: 'button', class: 'v-ajouter', onclick: () => changer(p.id, 1) },
+            icone('panier', 18), h('span', null, 'Ajouter', h('span', { class: 'v-plus-long' }, ' au panier')))
           : h('div', { class: 'v-quantite' },
             h('button', { type: 'button', 'aria-label': 'Retirer un ' + p.nom, onclick: () => changer(p.id, -1) }, '−'),
-            h('span', { 'aria-live': 'polite' }, String(q)),
+            h('span', { 'aria-live': 'polite' }, String(qte)),
             h('button', { type: 'button', 'aria-label': 'Ajouter un ' + p.nom, onclick: () => changer(p.id, 1) }, '+'));
       }
-      z.append(h('article', { class: 'v-produit' }, photo,
+      z.append(h('article', { class: 'v-produit' },
+        h('div', { class: 'v-photo-cadre' }, photo, p.categorie && !categorie ? h('span', { class: 'v-etiquette' }, p.categorie) : null),
         h('div', { class: 'v-txt' },
           h('h3', null, p.nom),
           p.description ? h('p', { class: 'v-desc' }, p.description) : null,
@@ -177,8 +317,10 @@
     const barre = $('#barre');
     if (!barre) return;
     barre.hidden = n === 0;
-    $('#barre-n').textContent = `Voir le panier · ${n} article${n > 1 ? 's' : ''}`;
+    $('#barre-n').textContent = `Panier · ${n} article${n > 1 ? 's' : ''}`;
     $('#barre-total').textContent = argent(totalPanier(), boutique.devise);
+    const pastille = $('#pastille');
+    if (pastille) { pastille.hidden = n === 0; pastille.textContent = String(n); }
   }
 
   function rendreLignes() {

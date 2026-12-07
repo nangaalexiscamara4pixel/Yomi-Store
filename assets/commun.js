@@ -19,8 +19,8 @@
 
   // Couleurs proposées aux commerçants pour leur vitrine (texte blanc lisible sur chacune)
   const COULEURS = [
-    { nom: "Vert Fouta", hex: "#17583F" },
     { nom: "Rose bissap", hex: "#B8285E" },
+    { nom: "Vert Fouta", hex: "#17583F" },
     { nom: "Bleu Kaloum", hex: "#1D5A7A" },
     { nom: "Latérite", hex: "#A6452A" },
     { nom: "Indigo lèppi", hex: "#2B3F73" },
@@ -105,11 +105,20 @@
     setTimeout(() => t.remove(), 4200);
   }
 
+  // Couleur des boutons sur fond vert nuit : une teinte trop sombre devient rose.
+  function accentLisible(hex) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+    if (!m) return "#C8336B";
+    const n = parseInt(m[1], 16);
+    const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    return l < 0.12 ? "#C8336B" : hex;
+  }
+
   function delai(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const dateCourte = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const dateLongue = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, JOURS, dateCourte, dateLongue };
+  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, accentLisible, JOURS, dateCourte, dateLongue };
 })();

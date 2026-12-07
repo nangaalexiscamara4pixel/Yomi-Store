@@ -1,6 +1,6 @@
 // Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
-  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, dateCourte, dateLongue } = window.Y;
+  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, accentLisible, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   const COLS_BOUTIQUE = 'id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
@@ -614,15 +614,17 @@
     const logo = v.logo
       ? h('img', { class: 'v-logo', alt: '', src: v.logo })
       : h('div', { class: 'v-logo-lettre' }, (v.nom.charAt(0) || '?').toUpperCase());
-    vider(zone).append(h('div', { class: 'vitrine' + (v.theme_mode === 'sombre' ? ' sombre' : ''), style: { '--accent': v.theme_couleur } },
-      h('div', { class: 'v-entete' }, h('div', { class: 'conteneur' },
-        h('div', { class: 'v-identite' }, logo, h('div', null, h('h1', { style: { 'font-size': '20px' } }, v.nom), v.ville ? h('p', null, v.ville) : null)),
-        v.description ? h('p', { class: 'v-description' }, v.description) : null)),
+    vider(zone).append(h('div', { class: 'vitrine v-mini' + (v.theme_mode === 'sombre' ? ' sombre' : ''), style: { '--accent': v.theme_couleur, '--accent-heros': accentLisible(v.theme_couleur) } },
+      h('div', { class: 'v-mini-tete' }, logo, h('span', null, v.nom || 'Votre boutique')),
+      h('div', { class: 'v-heros' }, h('div', { class: 'v-heros-txt' },
+        h('p', { class: 'v-eyebrow' }, v.ville ? 'Boutique en ligne · ' + v.ville : 'Boutique en ligne'),
+        h('h1', null, v.nom || 'Votre boutique'),
+        v.description ? h('p', { class: 'v-heros-desc' }, v.description) : null,
+        h('div', { class: 'v-heros-actions' }, h('span', { class: 'v-btn v-btn-accent' }, 'Voir les produits')))),
       h('div', { class: 'v-grille' }, exemples.map((p) => h('div', { class: 'v-produit' },
-        urlSure(p.photo_url) ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: '' }) : h('div', { class: 'v-photo-vide' }, p.nom.charAt(0).toUpperCase()),
+        h('div', { class: 'v-photo-cadre' }, urlSure(p.photo_url) ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: '' }) : h('div', { class: 'v-photo-vide' }, p.nom.charAt(0).toUpperCase())),
         h('div', { class: 'v-txt' }, h('h3', null, p.nom), h('div', { class: 'v-prix' }, argent(p.prix, dev))),
-        h('button', { type: 'button', class: 'v-ajouter', tabindex: '-1' }, 'Ajouter')))),
-      h('div', { style: { padding: '0 20px 18px' } }, h('button', { type: 'button', class: 'v-commander', tabindex: '-1' }, 'Commander sur WhatsApp'))));
+        h('button', { type: 'button', class: 'v-ajouter', tabindex: '-1' }, 'Ajouter'))))));
   }
 
   fb.addEventListener('submit', async (e) => {
