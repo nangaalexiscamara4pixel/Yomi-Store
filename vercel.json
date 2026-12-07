@@ -1,7 +1,8 @@
 {
   "rewrites": [
     { "source": "/b/:slug", "destination": "/b.html" },
-    { "source": "/b/:slug/", "destination": "/b.html" }
+    { "source": "/b/:slug/", "destination": "/b.html" },
+    { "source": "/admin", "destination": "/admin.html" }
   ],
   "headers": [
     {

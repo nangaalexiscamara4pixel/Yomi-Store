@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration · Yomi Store</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" href="/assets/symbole.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+
+<div class="ecran-auth" id="ecran-chargement">
+  <div class="boite-auth"><p class="discret">Chargement…</p></div>
+</div>
+
+<!-- Connexion -->
+<div class="ecran-auth" id="ecran-connexion" hidden>
+  <div class="boite-auth">
+    <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomi Store</a>
+    <form id="form-connexion" novalidate>
+      <h1>Administration</h1>
+      <p class="sous">Réservé à l'équipe Yomi Store.</p>
+      <div id="connexion-message"></div>
+      <label class="champ"><span>E-mail</span><input type="email" name="email" autocomplete="email" required></label>
+      <label class="champ"><span>Mot de passe</span><input type="password" name="mdp" autocomplete="current-password" required></label>
+      <button class="btn btn-primaire btn-large" type="submit">Se connecter</button>
+    </form>
+  </div>
+</div>
+
+<!-- Compte sans droit admin -->
+<div class="ecran-auth" id="ecran-refuse" hidden>
+  <div class="boite-auth">
+    <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomi Store</a>
+    <h1>Accès refusé</h1>
+    <p class="sous">Le compte <strong id="refuse-email"></strong> n'est pas administrateur.</p>
+    <button type="button" class="btn btn-ligne btn-large" data-deconnexion>Se déconnecter</button>
+  </div>
+</div>
+
+<!-- Tableau admin -->
+<div class="app" id="ecran-admin" hidden>
+  <header class="app-entete">
+    <div class="ligne1">
+      <a class="marque" href="/"><img src="/assets/symbole.svg" alt="">Yomi Store</a>
+      <span class="nom-boutique">Administration</span>
+    </div>
+  </header>
+
+  <main class="app-corps">
+    <div class="tete-vue">
+      <div><h1>Les boutiques</h1><p class="sous-titre" id="admin-email"></p></div>
+      <div class="rang-admin">
+        <button type="button" class="btn btn-ligne btn-petit" id="btn-actualiser">Actualiser</button>
+        <button type="button" class="btn btn-texte" data-deconnexion>Se déconnecter</button>
+      </div>
+    </div>
+
+    <div class="chiffres chiffres-admin">
+      <div class="chiffre"><small>Boutiques</small><strong id="k-total">0</strong></div>
+      <div class="chiffre"><small>Payantes</small><strong id="k-payantes">0</strong></div>
+      <div class="chiffre"><small>En essai</small><strong id="k-essai">0</strong></div>
+      <div class="chiffre"><small>En pause</small><strong id="k-expirees">0</strong></div>
+      <div class="chiffre"><small>Revenu du mois</small><strong id="k-revenu">0 $</strong></div>
+      <div class="chiffre"><small>Commandes 30 jours</small><strong id="k-commandes">0</strong></div>
+    </div>
+
+    <label class="champ recherche-admin"><span class="sr">Rechercher</span>
+      <input type="search" id="recherche" placeholder="Rechercher : nom, lien, e-mail, WhatsApp…" autocomplete="off">
+    </label>
+    <div class="filtres" id="filtres"></div>
+    <div class="liste" id="liste-boutiques"></div>
+  </main>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/commun.js"></script>
+<script src="/assets/admin.js"></script>
+</body>
+</html>

@@ -26,3 +26,12 @@ Secrets facultatifs : `EMAIL_FROM` (ex. `Yomi Store <commandes@votre-domaine.com
 ## En ligne
 
 https://yomi-store.vercel.app · chaque envoi sur `main` redéploie le site automatiquement.
+
+## Administration
+
+Page : `/admin` (fichiers `admin.html`, `assets/admin.js`).
+Les droits sont vérifiés dans la base : table `admins` (id de compte, jamais l'e-mail seul),
+fonctions `est_admin`, `admin_boutiques`, `admin_prolonger`, `admin_suspendre`, journal `admin_journal`
+(migration Supabase `espace_admin`). Pour ajouter un administrateur, dans le SQL Editor :
+
+    insert into public.admins(user_id) select id from auth.users where email = 'adresse@exemple.com';

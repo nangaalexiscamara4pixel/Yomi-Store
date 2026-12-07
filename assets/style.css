@@ -396,3 +396,19 @@ dialog::backdrop { background: rgba(20, 17, 15, .5); }
 @media (min-width: 640px) {
   .v-grille { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* =====================================================================
+   ADMINISTRATION (admin.html)
+   ===================================================================== */
+.rang-admin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chiffres-admin { margin-bottom: 20px; }
+@media (min-width: 720px) { .chiffres-admin { grid-template-columns: repeat(3, 1fr); } }
+.recherche-admin { margin-bottom: 12px; }
+.carte-boutique-admin.bientot { border-color: var(--safran); }
+.carte-boutique-admin .lien-slug { font-family: var(--mono); font-size: 13px; color: var(--malachite); text-decoration: none; word-break: break-all; }
+.carte-boutique-admin .echeance { margin-top: 10px; font-size: 14px; font-weight: 600; }
+.carte-boutique-admin .echeance.alerte { color: var(--danger); }
+.carte-boutique-admin .coord { margin-top: 4px; word-break: break-word; }
+.etat-payante { background: var(--malachite-pale); border-color: #BFD9CD; color: var(--malachite-fonce); }
+.etat-essai { background: var(--safran-pale); border-color: #EBCB97; color: #7A4A06; }
+.etat-expiree { background: #FBEFEC; border-color: #E7C4BC; color: var(--danger); }
