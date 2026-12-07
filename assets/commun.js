@@ -19,14 +19,14 @@
 
   // Couleurs proposées aux commerçants pour leur vitrine (texte blanc lisible sur chacune)
   const COULEURS = [
-    { nom: "Vert Fouta", hex: "#0F6B43" },
+    { nom: "Vert Fouta", hex: "#17583F" },
     { nom: "Rose bissap", hex: "#B8285E" },
     { nom: "Bleu Kaloum", hex: "#1D5A7A" },
     { nom: "Latérite", hex: "#A6452A" },
     { nom: "Indigo lèppi", hex: "#2B3F73" },
     { nom: "Noix de kola", hex: "#8A5A12" },
     { nom: "Mangue verte", hex: "#4D6B1A" },
-    { nom: "Nuit", hex: "#1C1416" },
+    { nom: "Nuit", hex: "#121514" },
   ];
 
   const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
