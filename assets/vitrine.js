@@ -43,6 +43,18 @@
     carte: [['path', 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'], ['path', 'M3 10h18'], ['path', 'M7 15h3']],
     main: [['path', 'M12 3v4'], ['path', 'M5.6 5.6l2.8 2.8'], ['path', 'M18.4 5.6l-2.8 2.8'], ['path', 'M7 14l5 6 5-6-5-3z']],
     coeur: [['path', 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z']],
+    grille: [['path', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z']],
+    feuille: [['path', 'M5 19C5 11 11 5 19 5c0 8-6 14-14 14z'], ['path', 'M5 19l8-8']],
+    verre: [['path', 'M7 3h10l-1.5 17a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z'], ['path', 'M7.5 8h9']],
+    cintre: [['path', 'M10 5a2 2 0 1 1 2 2v1.5L3.4 15a1 1 0 0 0 .6 1.8h16a1 1 0 0 0 .6-1.8L12 8.5']],
+    chaussure: [['path', 'M3 17V8l4 1.5L10 7l3 5 6 1.8a2 2 0 0 1 2 2V17z'], ['path', 'M3 20h18']],
+    bijou: [['path', 'M12 20L3 9l3-5h12l3 5z'], ['path', 'M3 9h18'], ['path', 'M9.5 4L8 9l4 11 4-11-1.5-5']],
+    flacon: [['path', 'M9.5 3h5v3.2h-5z'], ['path', 'M7 10a3.8 3.8 0 0 1 2.5-3.8h5A3.8 3.8 0 0 1 17 10v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z'], ['path', 'M7 14h10']],
+    telephone: [['path', 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'], ['path', 'M11 18h2']],
+    poisson: [['path', 'M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z'], ['circle', 8, 11, 0.8]],
+    gateau: [['path', 'M4 21h16'], ['path', 'M5 21v-8h14v8'], ['path', 'M5 16.5c2.3 1 4.7 1 7 0s4.7-1 7 0'], ['path', 'M12 13v-3'], ['circle', 12, 7.5, 1.2]],
+    maison: [['path', 'M4 11l8-7 8 7'], ['path', 'M6 9.5V20h12V9.5'], ['path', 'M10 20v-5h4v5']],
+    etiquette: [['path', 'M3 12V4h8l10 10-8 8z'], ['circle', 7.5, 8.5, 1.3]],
   };
   function icone(nom, taille) {
     const t = taille || 20;
@@ -138,13 +150,33 @@
   }
 
   // ------------------------------------------------------------ affichage
+  // Icône d'une catégorie d'après son nom (le commerçant écrit ses catégories librement).
+  const ICONES_CAT = [
+    [/accessoire|bijou|bracelet|collier|montre|bague|perle|\bsacs?\b/, 'bijou'],
+    [/chaussure|basket|sandale|talon|soulier/, 'chaussure'],
+    [/beaute|cosmet|parfum|soin|maquill|creme|cheveu|meche|perruque/, 'flacon'],
+    [/telephone|electro|ordinateur|chargeur|ecouteur|tech/, 'telephone'],
+    [/fruit|legume|epicer|aliment|\briz\b|cereal|huile|condiment/, 'feuille'],
+    [/boisson|\bjus\b|\beau\b|cafe/, 'verre'],
+    [/viande|poisson|volaille|poulet/, 'poisson'],
+    [/patiss|gateau|boulang|\bpain|dessert/, 'gateau'],
+    [/enfant|bebe|jouet/, 'coeur'],
+    [/maison|deco|cuisine|meuble|literie/, 'maison'],
+    [/vetement|bazin|robe|boubou|tissu|wax|pagne|mode|habit|chemise|pantalon|tenue|homme|femme|getzner/, 'cintre'],
+  ];
+  function iconeCategorie(nom) {
+    const t = sansAccent(nom);
+    const m = ICONES_CAT.find(([re]) => re.test(t));
+    return m ? m[1] : 'etiquette';
+  }
+
   function categories() {
     const vues = new Map();
     for (const p of produits) {
       if (!p.categorie) continue;
-      const c = vues.get(p.categorie) || { nom: p.categorie, nb: 0, photo: null };
+      const c = vues.get(p.categorie) || { nom: p.categorie, nb: 0, photos: [] };
       c.nb += 1;
-      if (!c.photo && urlSure(p.photo_url)) c.photo = urlSure(p.photo_url);
+      if (urlSure(p.photo_url) && c.photos.length < 2) c.photos.push(urlSure(p.photo_url));
       vues.set(p.categorie, c);
     }
     return [...vues.values()];
@@ -160,20 +192,39 @@
       photos.map((p, i) => h('img', { src: p.url, alt: p.nom, loading: i ? 'lazy' : 'eager' })));
   }
 
+  function choisirCategorie(cat, defiler) {
+    categorie = cat;
+    rendreCats(categories());
+    rendreGrille();
+    if (defiler) $('#produits').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function rendre() {
     const b = boutique;
     const cats = categories();
+    const parTaille = [...cats].sort((x, y) => y.nb - x.nb);
     const avecRecherche = produits.length > 4;
     const nbProduits = produits.length;
+    const aLaUne = produits.length >= 8 ? produits.slice(0, 6) : [];
 
-    const entete = h('header', { class: 'v-entete' + (avecRecherche ? '' : ' sans-recherche') }, h('div', { class: 'v-cadre' },
-      h('a', { class: 'v-marque', href: '#haut' }, logoDe(b), h('span', null, b.nom)),
-      avecRecherche ? h('label', { class: 'v-recherche' },
-        icone('recherche', 18),
-        h('span', { class: 'sr-only' }, 'Rechercher un produit'),
-        h('input', { type: 'search', placeholder: 'Rechercher un produit', autocomplete: 'off', oninput: (e) => { recherche = e.target.value; rendreGrille(); } })) : null,
-      h('button', { type: 'button', class: 'v-btn-panier', 'aria-label': 'Voir le panier', onclick: () => { if (panier.size) ouvrirPanier(); else toast('Votre panier est vide.'); } },
-        icone('panier', 22), h('span', { class: 'v-pastille', id: 'pastille', hidden: true }))));
+    const annonce = h('div', { class: 'v-annonce' }, h('div', { class: 'v-cadre' },
+      h('span', null, icone('bulle', 15), 'Commandez en ligne, confirmez sur WhatsApp'),
+      h('span', { class: 'v-annonce-plus' },
+        b.ville ? h('span', null, icone('lieu', 15), b.ville) : null,
+        h('span', null, icone('carte', 15), 'Paiement direct à la boutique'))));
+
+    const entete = h('header', { class: 'v-entete' + (avecRecherche ? '' : ' sans-recherche') },
+      h('div', { class: 'v-cadre v-entete-haut' },
+        h('a', { class: 'v-marque', href: '#haut' }, logoDe(b),
+          h('span', { class: 'v-marque-txt' }, h('span', null, b.nom), b.ville ? h('small', null, b.ville) : null)),
+        avecRecherche ? h('label', { class: 'v-recherche' },
+          icone('recherche', 18),
+          h('span', { class: 'sr-only' }, 'Rechercher un produit'),
+          h('input', { type: 'search', placeholder: 'Rechercher un produit', autocomplete: 'off', oninput: (e) => { recherche = e.target.value; rendreGrille(); } })) : null,
+        h('button', { type: 'button', class: 'v-btn-panier', 'aria-label': 'Voir le panier', onclick: () => { if (panier.size) ouvrirPanier(); else toast('Votre panier est vide.'); } },
+          h('span', { class: 'v-btn-panier-ico' }, icone('panier', 22), h('span', { class: 'v-pastille', id: 'pastille', hidden: true })),
+          h('span', { class: 'v-btn-panier-txt' }, 'Panier'))),
+      cats.length > 1 ? h('nav', { class: 'v-menu', 'aria-label': 'Catégories' }, h('div', { class: 'v-cadre', id: 'menu' })) : null);
 
     const heros = h('section', { class: 'v-cadre v-heros-zone', id: 'haut' }, h('div', { class: 'v-heros' },
       h('div', { class: 'v-heros-txt' },
@@ -192,35 +243,55 @@
     const avertissement = !ouverte(b) ? h('div', { class: 'v-cadre' }, h('div', { class: 'message message-erreur', style: { 'margin-top': '16px' } },
       'Cette boutique ne prend pas de commandes en ce moment. Contactez-la directement sur WhatsApp.')) : null;
 
-    const univers = cats.length > 1 ? h('section', { class: 'v-cadre v-section' },
-      h('div', { class: 'v-titre' }, h('h2', null, 'Explorez nos univers'), h('p', null, 'Touchez une catégorie pour voir ses produits.')),
+    const univers = cats.length > 1 ? h('section', { class: 'v-cadre v-univers-zone', 'aria-label': 'Catégories' },
       h('div', { class: 'v-univers', id: 'univers' })) : null;
+
+    const une = aLaUne.length ? h('section', { class: 'v-cadre v-section' },
+      h('div', { class: 'v-titre v-titre-trait' }, h('h2', null, 'À la une'), h('p', null, 'La sélection de la boutique')),
+      h('div', { class: 'v-rangee', id: 'une' })) : null;
+
+    const bannieres = parTaille.length > 1 ? h('section', { class: 'v-cadre v-bannieres' },
+      parTaille.slice(0, 2).map((c, i) => h('div', { class: 'v-banniere' + (i ? ' clair' : '') },
+        h('div', { class: 'v-banniere-txt' },
+          h('p', { class: 'v-eyebrow' }, 'Catégorie'),
+          h('h3', null, c.nom),
+          h('p', null, c.nb + (c.nb > 1 ? ' articles à découvrir' : ' article à découvrir')),
+          h('button', { type: 'button', class: 'v-btn ' + (i ? 'v-btn-sombre' : 'v-btn-accent'), onclick: () => choisirCategorie(c.nom, true) }, 'Découvrir', icone('fleche', 18))),
+        c.photos.length
+          ? h('div', { class: 'v-banniere-img n' + c.photos.length }, c.photos.map((u) => h('img', { src: u, alt: '', loading: 'lazy' })))
+          : h('div', { class: 'v-banniere-ico', 'aria-hidden': 'true' }, icone(iconeCategorie(c.nom), 64))))) : null;
 
     const listeProduits = h('section', { class: 'v-cadre v-section', id: 'produits' },
       h('div', { class: 'v-titre v-titre-ligne' },
-        h('div', null, h('h2', { id: 'titre-produits' }), h('p', { id: 'compte-produits' })),
-        cats.length > 1 ? h('nav', { class: 'v-cats', 'aria-label': 'Catégories', id: 'cats' }) : null),
+        h('div', { class: 'v-titre-trait' }, h('h2', { id: 'titre-produits' }), h('p', { id: 'compte-produits' })),
+        cats.length > 1 ? h('nav', { class: 'v-cats', 'aria-label': 'Filtrer par catégorie', id: 'cats' }) : null),
       h('div', { class: 'v-grille', id: 'grille' }));
 
-    const avantages = h('section', { class: 'v-avantages' }, h('div', { class: 'v-cadre' },
-      [['bulle', 'Commande sur WhatsApp', 'Votre panier arrive tout prêt chez la boutique.'],
-        ['carte', 'Paiement direct', 'Mobile money ou espèces, à voir avec la boutique.'],
-        ['main', 'Contact direct', 'Vous parlez au vendeur, sans intermédiaire.'],
-        b.ville ? ['lieu', 'Basée à ' + b.ville, 'Demandez la livraison dans votre quartier.'] : ['coeur', 'Panier gardé', 'Votre sélection reste sur ce téléphone.'],
+    const avantages = h('section', { class: 'v-cadre v-avantages-zone' }, h('div', { class: 'v-avantages' },
+      [['bulle', 'Commande sur WhatsApp', 'Votre panier arrive tout prêt.'],
+        ['carte', 'Paiement direct', 'Mobile money ou espèces, avec la boutique.'],
+        ['main', 'Contact direct', 'Vous parlez au vendeur.'],
+        b.ville ? ['lieu', 'Basée à ' + b.ville, 'Demandez la livraison chez vous.'] : ['coeur', 'Panier gardé', 'Votre sélection reste sur ce téléphone.'],
       ].map(([ico, titre, texte]) => h('div', { class: 'v-avantage' },
-        h('span', { class: 'v-a-ico' }, icone(ico, 22)),
+        h('span', { class: 'v-a-ico' }, icone(ico, 24)),
         h('div', null, h('strong', null, titre), h('span', null, texte))))));
 
-    const contact = h('section', { class: 'v-cadre v-contact' }, h('div', { class: 'v-contact-boite' },
-      h('div', null, h('h2', null, 'Une question avant de commander ?'),
-        h('p', null, 'Écrivez à ' + b.nom + ' sur WhatsApp. On vous répond directement.')),
-      h('a', { class: 'v-btn v-btn-plein', href: lienWhatsapp('Bonjour ' + b.nom + ', j\'ai une question : '), target: '_blank', rel: 'noopener' }, 'Poser ma question', icone('fleche', 18))));
+    const bande = h('section', { class: 'v-bande' }, h('div', { class: 'v-cadre' },
+      h('div', { class: 'v-bande-marque' }, logoDe(b), h('span', null, b.nom)),
+      h('div', { class: 'v-bande-txt' },
+        h('h2', null, 'Recevez nos nouveautés sur WhatsApp'),
+        h('p', null, 'Écrivez-nous et la boutique vous préviendra des nouveaux articles. Une question ? Même chose.')),
+      h('div', { class: 'v-bande-actions' },
+        h('a', { class: 'v-btn v-btn-blanc', href: lienWhatsapp('Bonjour ' + b.nom + ', je voudrais recevoir vos nouveautés.'), target: '_blank', rel: 'noopener' }, 'Me prévenir', icone('fleche', 18)),
+        h('a', { class: 'v-btn v-btn-ligne', href: lienWhatsapp('Bonjour ' + b.nom + ', j\'ai une question : '), target: '_blank', rel: 'noopener' }, 'Poser une question'))));
 
     const pied = h('footer', { class: 'v-pied' }, h('div', { class: 'v-cadre' },
-      h('div', { class: 'v-pied-haut' },
+      h('div', { class: 'v-pied-haut' + (cats.length > 1 ? ' avec-cats' : '') },
         h('div', { class: 'v-pied-marque' },
           h('div', { class: 'v-pied-nom' }, logoDe(b), h('span', null, b.nom)),
           b.description ? h('p', null, b.description) : null),
+        cats.length > 1 ? h('div', { class: 'v-pied-col' }, h('h3', null, 'Catégories'),
+          parTaille.slice(0, 6).map((c) => h('button', { type: 'button', onclick: () => choisirCategorie(c.nom, true) }, c.nom))) : null,
         h('div', { class: 'v-pied-col' }, h('h3', null, 'Contact'),
           h('a', { href: lienWhatsapp('Bonjour ' + b.nom + ', '), target: '_blank', rel: 'noopener' }, 'WhatsApp +' + chiffres(b.whatsapp)),
           b.ville ? h('p', null, b.ville) : null),
@@ -229,7 +300,7 @@
           h('p', null, '2. Donnez votre nom et votre adresse'),
           h('p', null, '3. Envoyez la commande sur WhatsApp'))),
       h('div', { class: 'v-pied-bas' },
-        h('span', null, '© ' + new Date().getFullYear() + ' ' + b.nom),
+        h('span', null, '© ' + new Date().getFullYear() + ' ' + b.nom + ' · Paiement direct à la boutique'),
         h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomi Store'))));
 
     const barre = h('div', { class: 'v-barre', id: 'barre', hidden: true },
@@ -237,39 +308,66 @@
         h('span', { class: 'v-barre-g' }, icone('panier', 20), h('span', { id: 'barre-n' })),
         h('span', { id: 'barre-total' })));
 
-    vider(racine).append(...[entete, avertissement, heros, univers, listeProduits, avantages, contact, pied, barre].filter(Boolean));
+    vider(racine).append(...[annonce, entete, avertissement, heros, univers, une, bannieres, listeProduits, avantages, bande, pied, barre].filter(Boolean));
     if (cats.length > 1) rendreCats(cats);
     rendreGrille(); rendreBarre();
   }
 
-  function choisirCategorie(cat, defiler) {
-    categorie = categorie === cat ? null : cat;
-    rendreCats(categories());
-    rendreGrille();
-    if (defiler) $('#produits').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   function rendreCats(cats) {
-    const z = $('#cats');
-    if (z) {
+    const options = [[null, 'Tout'], ...cats.map((c) => [c.nom, c.nom])];
+    for (const id of ['cats', 'menu']) {
+      const z = $('#' + id);
+      if (!z) continue;
       vider(z);
-      [[null, 'Tout'], ...cats.map((c) => [c.nom, c.nom])].forEach(([val, lib]) => {
-        z.append(h('button', { type: 'button', 'aria-pressed': String(categorie === val), onclick: () => { categorie = val; rendreCats(cats); rendreGrille(); } }, lib));
+      options.forEach(([val, lib]) => {
+        z.append(h('button', { type: 'button', 'aria-pressed': String(categorie === val), onclick: () => choisirCategorie(val, id === 'menu') }, lib));
       });
     }
     const u = $('#univers');
     if (u) {
       vider(u);
-      for (const c of cats) {
+      for (const c of [{ nom: null, nb: produits.length, tout: true }, ...cats]) {
         u.append(h('button', { type: 'button', class: 'v-carte-univers', 'aria-pressed': String(categorie === c.nom), onclick: () => choisirCategorie(c.nom, true) },
-          h('span', { class: 'v-u-img' }, c.photo ? h('img', { src: c.photo, alt: '', loading: 'lazy' }) : c.nom.charAt(0).toUpperCase()),
-          h('span', { class: 'v-u-nom' }, c.nom),
+          h('span', { class: 'v-u-rond' }, icone(c.tout ? 'grille' : iconeCategorie(c.nom), 26)),
+          h('span', { class: 'v-u-nom' }, c.tout ? 'Tout voir' : c.nom),
           h('span', { class: 'v-u-nb' }, c.nb + (c.nb > 1 ? ' articles' : ' article'))));
       }
     }
   }
 
+  function carte(p, actif) {
+    const qte = panier.get(p.id) || 0;
+    const photo = urlSure(p.photo_url)
+      ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: p.nom, loading: 'lazy' })
+      : h('div', { class: 'v-photo-vide', 'aria-hidden': 'true' }, p.nom.charAt(0).toUpperCase());
+    let action = null;
+    if (actif) {
+      action = qte === 0
+        ? h('button', { type: 'button', class: 'v-ajouter', onclick: () => changer(p.id, 1) },
+          icone('panier', 18), h('span', null, 'Ajouter', h('span', { class: 'v-plus-long' }, ' au panier')))
+        : h('div', { class: 'v-quantite' },
+          h('button', { type: 'button', 'aria-label': 'Retirer un ' + p.nom, onclick: () => changer(p.id, -1) }, '−'),
+          h('span', { 'aria-live': 'polite' }, String(qte)),
+          h('button', { type: 'button', 'aria-label': 'Ajouter un ' + p.nom, onclick: () => changer(p.id, 1) }, '+'));
+    }
+    return h('article', { class: 'v-produit' },
+      h('div', { class: 'v-photo-cadre' }, photo, p.categorie && !categorie ? h('span', { class: 'v-etiquette' }, p.categorie) : null),
+      h('div', { class: 'v-txt' },
+        h('h3', null, p.nom),
+        p.description ? h('p', { class: 'v-desc' }, p.description) : null,
+        h('div', { class: 'v-prix' }, argent(p.prix, boutique.devise))),
+      action);
+  }
+
   function rendreGrille() {
+    const actif = ouverte(boutique);
+    const une = $('#une');
+    if (une) {
+      const g = une.scrollLeft;
+      vider(une).append(...produits.slice(0, 6).map((p) => carte(p, actif)));
+      une.scrollLeft = g;
+    }
+
     const z = vider($('#grille'));
     const q = sansAccent(recherche.trim());
     let liste = categorie ? produits.filter((p) => p.categorie === categorie) : produits;
@@ -286,30 +384,7 @@
       return;
     }
     z.classList.remove('vide');
-    const actif = ouverte(boutique);
-    for (const p of liste) {
-      const qte = panier.get(p.id) || 0;
-      const photo = urlSure(p.photo_url)
-        ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: p.nom, loading: 'lazy' })
-        : h('div', { class: 'v-photo-vide', 'aria-hidden': 'true' }, p.nom.charAt(0).toUpperCase());
-      let action = null;
-      if (actif) {
-        action = qte === 0
-          ? h('button', { type: 'button', class: 'v-ajouter', onclick: () => changer(p.id, 1) },
-            icone('panier', 18), h('span', null, 'Ajouter', h('span', { class: 'v-plus-long' }, ' au panier')))
-          : h('div', { class: 'v-quantite' },
-            h('button', { type: 'button', 'aria-label': 'Retirer un ' + p.nom, onclick: () => changer(p.id, -1) }, '−'),
-            h('span', { 'aria-live': 'polite' }, String(qte)),
-            h('button', { type: 'button', 'aria-label': 'Ajouter un ' + p.nom, onclick: () => changer(p.id, 1) }, '+'));
-      }
-      z.append(h('article', { class: 'v-produit' },
-        h('div', { class: 'v-photo-cadre' }, photo, p.categorie && !categorie ? h('span', { class: 'v-etiquette' }, p.categorie) : null),
-        h('div', { class: 'v-txt' },
-          h('h3', null, p.nom),
-          p.description ? h('p', { class: 'v-desc' }, p.description) : null,
-          h('div', { class: 'v-prix' }, argent(p.prix, boutique.devise))),
-        action));
-    }
+    z.append(...liste.map((p) => carte(p, actif)));
   }
 
   function rendreBarre() {
