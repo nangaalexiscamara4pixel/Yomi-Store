@@ -180,6 +180,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--m
 .appel-final .btn { margin-top: 28px; }
 .pied { padding: 28px 0 40px; font-size: 14px; color: var(--gris); }
 .pied .conteneur { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; }
+.pied .contact { display: grid; gap: 4px; line-height: 1.6; }
+.pied .contact-titre { color: var(--encre); font-weight: 600; }
+.pied .contact a { color: var(--encre); white-space: nowrap; }
+@media (min-width: 860px) { .pied .contact { text-align: right; } }
 
 @media (min-width: 860px) {
   .heros { padding: 72px 0 88px; }
