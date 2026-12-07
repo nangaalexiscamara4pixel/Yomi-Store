@@ -1,4 +1,4 @@
-# Yomin Store
+# Yomi Store
 
 Boutique en ligne pour commerçants : les clients commandent depuis un lien, la commande arrive sur WhatsApp et dans le tableau de bord.
 
@@ -17,7 +17,7 @@ Supabase (PostgreSQL, Auth, RLS, Storage, Realtime, Edge Functions) · HTML/CSS/
 
 Aucune clé secrète dans ce dépôt. La clé Resend se colle dans
 Supabase → Edge Functions → Secrets → `RESEND_API_KEY`.
-Secrets facultatifs : `EMAIL_FROM` (ex. `Yomin Store <commandes@votre-domaine.com>`) et `SITE_URL` (adresse du site).
+Secrets facultatifs : `EMAIL_FROM` (ex. `Yomi Store <commandes@votre-domaine.com>`) et `SITE_URL` (adresse du site).
 
 ## Logo
 
@@ -25,4 +25,4 @@ Secrets facultatifs : `EMAIL_FROM` (ex. `Yomin Store <commandes@votre-domaine.co
 
 ## En ligne
 
-https://yomin-store.vercel.app · chaque envoi sur `main` redéploie le site automatiquement.
+https://yomi-store.vercel.app · chaque envoi sur `main` redéploie le site automatiquement.

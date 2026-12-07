@@ -1,4 +1,4 @@
-// Yomin Store · vitrine publique (/b/nom-de-la-boutique)
+// Yomi Store · vitrine publique (/b/nom-de-la-boutique)
 // Tout texte venant du commerçant ou du client est affiché comme du texte (h() → nœuds texte).
 (function () {
   const { sb, argent, h, vider, urlSure, chiffres, toast, delai } = window.Y;
@@ -25,8 +25,8 @@
   let produits = [];
   let categorie = null;
   let panier = new Map(); // id -> quantité
-  const clePanier = 'yomin:panier:' + slug;
-  const cleClient = 'yomin:client';
+  const clePanier = 'yomi:panier:' + slug;
+  const cleClient = 'yomi:client';
 
   const racine = $('#vitrine');
   const dlg = $('#dialog-panier');
@@ -45,7 +45,7 @@
 
   function piedDePage() {
     return h('footer', { class: 'v-pied' },
-      h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomin Store'));
+      h('a', { href: '/' }, h('img', { src: '/assets/symbole.svg', alt: '' }), 'Propulsé par Yomi Store'));
   }
 
   // ------------------------------------------------------------ chargement

@@ -1,4 +1,4 @@
-// Yomin Store · tableau de bord du commerçant (app.html)
+// Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
   const { sb, cfg, DEVISES, COULEURS, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
@@ -707,7 +707,7 @@
 
   function lienPaiement() {
     const b = etat.boutique;
-    const texte = `Bonjour, je veux payer mon abonnement Yomin Store (${cfg.PRIX_MENSUEL} par mois).\nBoutique : ${b.nom}\nLien : ${lienVitrine(b.slug)}\nE-mail : ${etat.user.email}`;
+    const texte = `Bonjour, je veux payer mon abonnement Yomi Store (${cfg.PRIX_MENSUEL} par mois).\nBoutique : ${b.nom}\nLien : ${lienVitrine(b.slug)}\nE-mail : ${etat.user.email}`;
     return `https://wa.me/${cfg.WHATSAPP_ABONNEMENT}?text=${encodeURIComponent(texte)}`;
   }
 

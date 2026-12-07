@@ -1,4 +1,4 @@
-// Edge Function « notifier » · Yomin Store
+// Edge Function « notifier » · Yomi Store
 // Appelée par la base (pg_net) après la création d'une boutique ou d'une commande.
 // Elle ne fait confiance à rien de ce qu'on lui envoie, sauf l'id : elle relit tout dans la base
 // et n'envoie chaque e-mail qu'une fois (colonnes bienvenue_le / notifie_le).
@@ -8,8 +8,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-const EMAIL_FROM = Deno.env.get('EMAIL_FROM') ?? 'Yomin Store <onboarding@resend.dev>';
-const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://yomin-store.vercel.app').replace(/\/$/, '');
+const EMAIL_FROM = Deno.env.get('EMAIL_FROM') ?? 'Yomi Store <onboarding@resend.dev>';
+const SITE_URL = (Deno.env.get('SITE_URL') ?? 'https://yomi-store.vercel.app').replace(/\/$/, '');
 
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
@@ -32,7 +32,7 @@ function gabarit(titre: string, corps: string, bouton: { texte: string; url: str
 <tr><td style="padding:24px 28px 0">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
     <td style="width:32px;height:32px;background:#0B6B4F;border-radius:8px;color:#F6F1E9;font-weight:bold;font-size:17px;text-align:center;vertical-align:middle">Y</td>
-    <td style="padding-left:10px;font-weight:bold;font-size:17px;letter-spacing:-0.3px">Yomin Store</td>
+    <td style="padding-left:10px;font-weight:bold;font-size:17px;letter-spacing:-0.3px">Yomi Store</td>
   </tr></table>
 </td></tr>
 <tr><td style="padding:24px 28px 8px"><h1 style="margin:0;font-size:24px;line-height:1.2;letter-spacing:-0.4px">${titre}</h1></td></tr>
@@ -41,7 +41,7 @@ function gabarit(titre: string, corps: string, bouton: { texte: string; url: str
   <a href="${esc(bouton.url)}" style="display:inline-block;background:#0B6B4F;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:10px">${esc(bouton.texte)}</a>
 </td></tr>
 </table>
-<p style="font-size:12px;color:#6A635B;margin:16px 0 0">Yomin Store · Vos commandes arrivent sur WhatsApp.</p>
+<p style="font-size:12px;color:#6A635B;margin:16px 0 0">Yomi Store · Vos commandes arrivent sur WhatsApp.</p>
 </td></tr></table></body></html>`;
 }
 
@@ -74,7 +74,7 @@ async function bienvenue(id: string) {
 <p style="margin:0 0 14px"><a href="${esc(lien)}" style="color:#0B6B4F;font-weight:bold">${esc(lien.replace(/^https?:\/\//, ''))}</a></p>
 <p style="margin:0 0 14px">Ajoutez maintenant vos produits avec une photo et un prix. Chaque commande arrivera sur votre WhatsApp et dans votre tableau de bord.</p>
 <p style="margin:0;color:#6A635B">Vous avez 14 jours gratuits. Ensuite, c'est 10 $ par mois.</p>`;
-  await envoyer(email, `Bienvenue sur Yomin Store, ${b.nom}`, gabarit('Votre boutique est prête', corps, { texte: 'Ajouter mes produits', url: `${SITE_URL}/app.html#produits` }));
+  await envoyer(email, `Bienvenue sur Yomi Store, ${b.nom}`, gabarit('Votre boutique est prête', corps, { texte: 'Ajouter mes produits', url: `${SITE_URL}/app.html#produits` }));
   return 'envoye';
 }
 

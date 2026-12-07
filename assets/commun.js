@@ -2,7 +2,7 @@
 // Règle de sécurité : aucun texte venant d'un utilisateur ne passe par innerHTML.
 // Tout est construit avec h() qui crée des nœuds texte.
 (function () {
-  const cfg = window.YOMIN_CONFIG;
+  const cfg = window.YOMI_CONFIG;
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
 
   const DEVISES = {
