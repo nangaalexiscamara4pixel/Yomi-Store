@@ -3,6 +3,6 @@
 window.YOMI_CONFIG = {
   SUPABASE_URL: 'https://qdpnhtjrlhvsdjfcldmd.supabase.co',
   SUPABASE_KEY: 'sb_publishable_CUqIiTT6pF7_lgy-YY7_dg_FHq2VIqT',
-  WHATSAPP_ABONNEMENT: '243971601855',
+  WHATSAPP_ABONNEMENT: '224610324403',
   PRIX_MENSUEL: '10 $',
 };
