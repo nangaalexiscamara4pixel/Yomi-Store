@@ -177,6 +177,12 @@
               <label class="champ"><span>Ouverte depuis (année)</span><input type="text" name="v_depuis" inputmode="numeric" maxlength="4" placeholder="2019"></label>
               <label class="champ"><span>Livraison</span><input type="text" name="v_livraison" maxlength="60" placeholder="Livraison partout à Conakry"></label>
             </div></details>
+            <details class="volet"><summary>Livraison et paiement</summary><div>
+              <div class="champ"><span>Où livrez-vous ?</span><div data-liste="zones" data-max="40" data-ajouter="Ajouter une zone" data-aide="Le client choisit sa zone en commandant. Laissez le prix vide si vous le confirmez par appel ; mettez 0 si la livraison est offerte."></div></div>
+              <label class="champ"><span>Numéro Orange Money</span><input type="tel" name="v_om_numero" inputmode="tel" maxlength="20" placeholder="620 00 00 00"><span class="aide">Laissez vide pour ne pas proposer Orange Money. L'argent arrive directement chez vous : vérifiez bien le numéro.</span></label>
+              <label class="champ"><span>Nom du compte Orange Money</span><input type="text" name="v_om_nom" maxlength="80" placeholder="Le nom que le client verra"></label>
+              <label class="case"><input type="checkbox" name="cod"> Accepter le paiement à la livraison</label>
+            </div></details>
             <details class="volet"><summary>Notre histoire</summary><div>
               <label class="champ"><span>Votre histoire</span><textarea name="v_histoire" maxlength="3000" rows="6" placeholder="Comment la boutique a commencé, ce qui compte pour vous…"></textarea></label>
               <div class="champ"><span>Photo</span><div data-photos="histoire_photo"></div></div>
@@ -248,15 +254,9 @@
     <div class="dialog-tete"><h2 id="titre-produit">Nouveau produit</h2><button type="button" class="fermer" data-fermer aria-label="Fermer">×</button></div>
     <div class="dialog-corps">
       <div id="produit-message"></div>
-      <div class="champ"><span>Photo</span>
-        <div class="photo-choix">
-          <div id="produit-vignette" class="vignette"></div>
-          <div>
-            <label class="btn btn-ligne btn-petit" for="produit-fichier">Choisir une photo</label>
-            <input type="file" id="produit-fichier" accept="image/*" class="sr">
-            <span class="aide">Prise avec le téléphone, c'est très bien.</span>
-          </div>
-        </div>
+      <div class="champ"><span>Photos</span>
+        <div id="photos-produit"></div>
+        <span class="aide" id="aide-photos">Prises avec le téléphone, c'est très bien.</span>
       </div>
       <label class="champ"><span>Nom</span><input type="text" name="nom" maxlength="120" required></label>
       <label class="champ"><span>Prix (<span id="produit-devise"></span>)</span><input type="text" name="prix" inputmode="numeric" placeholder="12000" required><span class="aide">Un nombre entier, sans virgule.</span></label>

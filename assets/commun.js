@@ -138,11 +138,17 @@
     el.classList.toggle("sombre", !!sombre);
   }
 
+  // Zones proposées tant que le commerçant n'a pas réglé les siennes (prix confirmé par la boutique).
+  const INTERIEUR = 'Intérieur du pays';
+  function zonesParDefaut(devise) {
+    return devise === 'GNF' ? ['Kaloum', 'Dixinn', 'Matam', 'Ratoma', 'Matoto', 'Coyah', 'Dubréka', INTERIEUR].map((nom) => ({ nom })) : [];
+  }
+
   function delai(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const dateCourte = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const dateLongue = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, habiller, JOURS, dateCourte, dateLongue };
+  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, habiller, INTERIEUR, zonesParDefaut, JOURS, dateCourte, dateLongue };
 })();

@@ -184,7 +184,18 @@
 .b-retour { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; color: var(--doux); font-size: 15px; }
 .b-fiche-corps { display: grid; gap: 28px; margin-top: 6px; align-items: start; }
 .b-fiche-photo { position: relative; aspect-ratio: 1; border-radius: 24px; overflow: hidden; background: var(--creux); }
-.b-fiche-photo img { width: 100%; height: 100%; object-fit: cover; }
+.b-photos { min-width: 0; }
+.b-piste { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.b-piste::-webkit-scrollbar { display: none; }
+.b-piste > * { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; }
+.b-vignettes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px; }
+.b-vignettes button { padding: 0; aspect-ratio: 1; border: 2px solid transparent; border-radius: 14px; overflow: hidden; background: var(--creux); cursor: pointer; }
+.b-vignettes button[aria-pressed=true] { border-color: var(--accent); }
+.b-vignettes img { width: 100%; height: 100%; object-fit: cover; }
+.b-modeles { border: 0; padding: 0; margin: 0 0 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+.b-modeles legend { padding: 0; margin-bottom: 8px; }
+.b-modeles button { min-height: 44px; padding: 0 18px; border: 1px solid var(--bord); border-radius: 99px; background: var(--surface); color: inherit; font: 600 15px var(--police); cursor: pointer; }
+.b-modeles button[aria-pressed=true] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
 .b-fiche-photo .b-vedette { top: 16px; right: 16px; font-size: 14px; }
 .b-fiche-txt { min-width: 0; }
 .b-fiche h1 { font-size: clamp(36px, 4.4vw, 54px); margin: 8px 0 16px; }
@@ -224,7 +235,7 @@
 dialog.boutique { margin: 0 0 0 auto; width: min(480px, 100vw); max-width: none; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; background: var(--fond); color: var(--texte); }
 .boutique .dialog-tete { background: var(--fond); border-color: var(--bord); }
 .boutique .dialog-tete h2 { font-size: 30px; }
-.boutique .dialog-tete .fermer { color: var(--texte); }
+.boutique .dialog-tete .fermer { color: var(--texte); background: var(--surface); border-color: var(--bord); }
 .boutique .aide { color: var(--doux); }
 .v-quantite { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; width: 136px; border: 1px solid var(--bord); border-radius: 99px; background: var(--surface); overflow: hidden; }
 .v-quantite button { min-height: 44px; border: 0; background: none; color: inherit; font: 600 20px var(--police); cursor: pointer; }
@@ -235,6 +246,36 @@ dialog.boutique { margin: 0 0 0 auto; width: min(480px, 100vw); max-width: none;
 .v-l-nom { font: 600 20px/1.2 var(--serif); }
 .v-l-prix { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .v-total { display: flex; justify-content: space-between; font-size: 21px; font-weight: 700; margin-bottom: 22px; font-variant-numeric: tabular-nums; }
+/* Étapes de la commande */
+.c-etapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 14px 20px 0; }
+.c-etapes i { height: 4px; border-radius: 4px; background: var(--bord); }
+.c-etapes i.fait { background: var(--accent); }
+.c-groupe { border: 0; padding: 0; min-width: 0; }
+.c-groupe legend { padding: 0; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.c-zones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.c-zones label, .c-paiements label { position: relative; cursor: pointer; }
+.c-zones input, .c-paiements input { position: absolute; opacity: 0; }
+.c-zones span { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 7px 14px; border: 1px solid var(--bord); border-radius: 12px; background: var(--surface); font-weight: 600; font-size: 15px; line-height: 1.25; }
+.c-zones small, .c-paiements small { font-weight: 400; font-size: 13px; color: var(--doux); }
+.c-zones input:checked + span, .c-paiements input:checked + span { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.c-zones input:focus-visible + span, .c-paiements input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.c-paiements { display: grid; gap: 10px; }
+.c-paiements span { display: grid; grid-template-columns: 24px 1fr; gap: 2px 14px; align-items: center; padding: 18px; border: 1px solid var(--bord); border-radius: 14px; background: var(--surface); }
+.c-paiements .ico { grid-row: span 2; color: var(--accent-txt); }
+.c-paiements strong { font-size: 17px; }
+.c-adresse { display: flex; gap: 10px; margin-bottom: 18px; color: var(--doux); }
+.c-adresse .ico { color: var(--accent-txt); margin-top: 3px; }
+.c-recap { background: var(--creux); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.c-recap div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.c-recap div:last-child { font-weight: 700; font-size: 20px; padding-top: 8px; }
+.c-retour { display: block; margin: 8px auto 0; min-height: 44px; border: 0; background: none; color: var(--doux); font: 500 15px var(--police); text-decoration: underline; cursor: pointer; }
+.c-om { text-align: left; background: var(--creux); border-radius: 16px; padding: 18px; margin: 18px 0; display: grid; gap: 14px; }
+.c-om h3 { font-size: 24px; }
+.c-om ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.c-copier { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; background: var(--surface); border: 1px solid var(--bord); border-radius: 12px; }
+.c-copier small { display: block; color: var(--doux); }
+.c-copier strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.v-merci a.v-commander, .v-merci button.v-commander { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; margin-top: 18px; }
 .v-commander { width: 100%; min-height: 56px; border: 0; border-radius: 99px; background: var(--accent); color: var(--sur-accent); font: 600 17px var(--police); cursor: pointer; }
 .v-commander:disabled { opacity: .6; }
 .v-merci { text-align: center; padding: 10px 0 4px; }

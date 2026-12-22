@@ -2,7 +2,7 @@
 // Un vrai petit site par boutique : accueil, produits, fiche produit, histoire, points de vente, contact.
 // Tout texte venant du commerçant ou du client est affiché comme du texte (h() → nœuds texte).
 (function () {
-  const { sb, argent, h, s, vider, urlSure, chiffres, toast, delai, habiller } = window.Y;
+  const { sb, argent, h, s, vider, urlSure, chiffres, toast, delai, habiller, INTERIEUR, zonesParDefaut } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   const COLS = 'id,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au';
@@ -19,6 +19,8 @@
     produit_indisponible: ['Un produit de votre panier n\'est plus disponible. Le panier a été mis à jour.', 'A product in your cart is no longer available. Your cart has been updated.'],
     boutique_inactive: ['Cette boutique ne prend pas de commandes en ce moment.', 'This shop is not taking orders right now.'],
     boutique_introuvable: ['Cette boutique n\'existe plus.', 'This shop no longer exists.'],
+    adresse_invalide: ['Vérifiez votre commune et votre quartier.', 'Please check your area and neighbourhood.'],
+    paiement_invalide: ['Ce moyen de paiement n\'est plus proposé. Choisissez-en un autre.', 'This payment method is no longer available. Please choose another one.'],
     nom_invalide: ['Écrivez votre nom.', 'Please enter your name.'],
     telephone_invalide: ['Vérifiez votre numéro de téléphone.', 'Please check your phone number.'],
     texte_trop_long: ['L\'adresse ou la note est trop longue.', 'The address or note is too long.'],
@@ -34,7 +36,7 @@
   let produits = [];
   let recherche = '';
   let tri = 'vedette';
-  let panier = new Map(); // id -> quantité
+  let panier = new Map(); // « id » ou « id|modèle » -> quantité
   const clePanier = 'yomi:panier:' + slug;
   const cleClient = 'yomi:client';
 
@@ -141,11 +143,23 @@
   }
 
   // ------------------------------------------------------------ panier
+  // Photos d'un produit, la première en couverture. « nom » = couleur ou modèle, facultatif.
+  function photosDe(p) {
+    const l = liste(p.photos).map((x) => ({ url: image(x.url), nom: texte(x.nom) })).filter((x) => x.url);
+    return l.length ? l : [{ url: image(p.photo_url), nom: '' }];
+  }
+  function modelesDe(p) { const n = [...new Set(photosDe(p).map((x) => x.nom).filter(Boolean))]; return n.length > 1 ? n : []; }
+  function article(cle) {
+    const i = cle.indexOf('|');
+    return { p: produits.find((x) => x.id === (i < 0 ? cle : cle.slice(0, i))), modele: i < 0 ? '' : cle.slice(i + 1) };
+  }
+  const nomArticle = (a) => a.p.nom + (a.modele ? ' (' + a.modele + ')' : '');
+  function qteProduit(id) { let n = 0; panier.forEach((q, cle) => { if (cle === id || cle.startsWith(id + '|')) n += q; }); return n; }
   const epuise = (p) => p.stock === 'rupture';
   function lirePanier() {
     try {
       const brut = JSON.parse(localStorage.getItem(clePanier) || '[]');
-      const ids = new Set(produits.filter((p) => !epuise(p)).map((p) => p.id));
+      const ids = new Set(produits.filter((p) => !epuise(p)).flatMap((p) => { const m = modelesDe(p); return m.length ? m.map((n) => p.id + '|' + n) : [p.id]; }));
       panier = new Map(brut.filter(([id, q]) => ids.has(id) && Number.isInteger(q) && q > 0).map(([id, q]) => [id, Math.min(q, 50)]));
     } catch (e) { panier = new Map(); }
   }
@@ -155,7 +169,7 @@
   function nbArticles() { let n = 0; panier.forEach((q) => { n += q; }); return n; }
   function totalPanier() {
     let t = 0;
-    panier.forEach((q, id) => { const p = produits.find((x) => x.id === id); if (p) t += p.prix * q; });
+    panier.forEach((q, cle) => { const { p } = article(cle); if (p) t += p.prix * q; });
     return t;
   }
   function changer(id, delta) {
@@ -173,7 +187,7 @@
     const past = $('#pastille');
     if (past) { past.hidden = n === 0; past.textContent = String(n); }
     document.querySelectorAll('[data-ajout]').forEach((b) => {
-      const q = panier.get(b.dataset.ajout) || 0;
+      const q = qteProduit(b.dataset.ajout);
       b.querySelector('span').textContent = q ? L('Au panier', 'In cart') + ' · ' + q : L('Ajouter', 'Add');
       b.classList.toggle('dedans', q > 0);
     });
@@ -307,6 +321,7 @@
   }
   function boutonAjout(p) {
     if (epuise(p)) return h('button', { type: 'button', class: 'b-btn b-btn-accent', disabled: true }, L('Épuisé', 'Sold out'));
+    if (modelesDe(p).length) return h('a', { class: 'b-btn b-btn-accent', href: lienProduit(p), 'aria-label': L('Choisir le modèle : ', 'Choose a style: ') + p.nom }, L('Choisir', 'Choose'));
     return h('button', { type: 'button', class: 'b-btn b-btn-accent', 'data-ajout': p.id, disabled: !ouverte(boutique), 'aria-label': L('Ajouter au panier : ', 'Add to cart: ') + p.nom,
       onclick: () => { if (changer(p.id, 1)) toast(L('Ajouté au panier.', 'Added to cart.')); } }, icone('sac', 17), h('span', null, L('Ajouter', 'Add')));
   }
@@ -338,7 +353,7 @@
       depuis ? ['medaille', L('Depuis ', 'Since ') + depuis] : null,
       ['camion', texte(infos.livraison) || L('Livraison à convenir', 'Delivery on request')],
       ['casque', L('Commande sur WhatsApp', 'Order on WhatsApp')],
-      ['carte', L('Paiement à la boutique', 'Pay the shop directly')],
+      ['carte', omActif() ? L('Orange Money ou à la livraison', 'Orange Money or on delivery') : L('Paiement à la livraison', 'Pay on delivery')],
     ].filter(Boolean);
 
     const heros = h('section', { class: 'b-heros' + (couverture ? ' avec-photo' : '') },
@@ -452,30 +467,64 @@
     let qte = 1;
     const compteur = h('span', { 'aria-live': 'polite' }, '1');
     const regler = (d) => { qte = Math.min(50, Math.max(1, qte + d)); compteur.textContent = String(qte); };
+    const modeles = modelesDe(p);
+    const gal = galerieProduit(p, modeles);
+    const cle = () => (modeles.length ? p.id + '|' + gal.modele() : p.id);
     const bloque = epuise(p) || !ouverte(boutique);
     const proches = [...produits.filter((x) => x.id !== p.id && x.categorie === p.categorie), ...produits.filter((x) => x.id !== p.id && x.categorie !== p.categorie)].slice(0, 4);
     return [
       h('section', { class: 'b-fiche' }, h('div', { class: 'b-cadre' },
         h('a', { class: 'b-retour', href: '#produits' }, icone('retour', 16), L('Tous les produits', 'All products')),
         h('div', { class: 'b-fiche-corps' },
-          h('div', { class: 'b-fiche-photo' }, visuel(image(p.photo_url), p.nom, { loading: 'eager' }), p.vedette ? h('span', { class: 'b-vedette' }, L('Vedette', 'Featured')) : null),
+          gal.bloc,
           h('div', { class: 'b-fiche-txt' },
             h('div', { class: 'b-carte-haut' }, p.categorie ? h('a', { class: 'b-cat', href: lienCategorie(p.categorie) }, p.categorie) : h('span'), etatStock(p)),
             h('h1', null, p.nom),
             p.description ? h('div', { class: 'b-fiche-desc' }, paragraphes(p.description)) : null,
             h('p', { class: 'b-prix' }, argent(p.prix, boutique.devise)),
+            gal.choix,
             h('div', { class: 'b-qte' }, h('span', null, L('Quantité', 'Quantity')), h('div', { class: 'v-quantite' },
               h('button', { type: 'button', 'aria-label': L('Moins', 'Less'), onclick: () => regler(-1) }, '−'), compteur,
               h('button', { type: 'button', 'aria-label': L('Plus', 'More'), onclick: () => regler(1) }, '+'))),
             h('div', { class: 'b-boutons' },
-              h('button', { type: 'button', class: 'b-btn b-btn-accent b-grand', disabled: bloque, onclick: () => { if (changer(p.id, qte)) toast(L('Ajouté au panier.', 'Added to cart.')); } }, icone('sac', 19), epuise(p) ? L('Épuisé', 'Sold out') : L('Ajouter au panier', 'Add to cart')),
-              h('button', { type: 'button', class: 'b-btn b-btn-wa b-grand', disabled: bloque, onclick: () => { if (panier.has(p.id) || changer(p.id, qte)) ouvrirPanier(); } }, icone('whatsapp', 20), L('Commander via WhatsApp', 'Order on WhatsApp'))),
+              h('button', { type: 'button', class: 'b-btn b-btn-accent b-grand', disabled: bloque, onclick: () => { if (changer(cle(), qte)) toast(L('Ajouté au panier.', 'Added to cart.')); } }, icone('sac', 19), epuise(p) ? L('Épuisé', 'Sold out') : L('Ajouter au panier', 'Add to cart')),
+              h('button', { type: 'button', class: 'b-btn b-btn-wa b-grand', disabled: bloque, onclick: () => { if (panier.has(cle()) || changer(cle(), qte)) ouvrirPanier(); } }, L('Commander maintenant', 'Order now'), icone('fleche', 19))),
             h('ul', { class: 'b-garanties' },
               h('li', null, icone('camion', 18), texte(infos.livraison) || L('Livraison à convenir avec la boutique', 'Delivery arranged with the shop')),
-              h('li', null, icone('carte', 18), L('Vous payez directement la boutique', 'You pay the shop directly')),
+              h('li', null, icone('carte', 18), omActif() ? L('Orange Money ou paiement à la livraison', 'Orange Money or cash on delivery') : L('Paiement à la livraison', 'Pay on delivery')),
               h('li', null, icone('casque', 18), L('Une question ? La boutique répond sur WhatsApp', 'Any question? The shop answers on WhatsApp'))))))),
       proches.length ? h('section', { class: 'b-section' }, h('div', { class: 'b-cadre' }, titre(null, L('Vous aimerez aussi', 'You may also like'), null), h('div', { class: 'b-grille' }, proches.map(carte)))) : null,
     ];
+  }
+
+  // Photos à faire glisser. La photo affichée choisit aussi la couleur ou le modèle.
+  function galerieProduit(p, modeles) {
+    const photos = photosDe(p);
+    let modele = modeles[0] || '';
+    const piste = h('div', { class: 'b-piste', tabindex: photos.length > 1 ? '0' : null }, photos.map((x, i) => visuel(x.url, p.nom + (x.nom ? ' · ' + x.nom : ''), { loading: i ? 'lazy' : 'eager' })));
+    const vignettes = photos.map((x, i) => h('button', { type: 'button', 'aria-label': x.nom || L('Photo ', 'Photo ') + (i + 1), onclick: () => aller(i) }, h('img', { src: x.url, alt: '' })));
+    const puces = modeles.map((n) => h('button', { type: 'button', onclick: () => { choisir(n); aller(photos.findIndex((x) => x.nom === n)); } }, n));
+    let vue = 0;
+    function marquer() {
+      vignettes.forEach((v, i) => v.setAttribute('aria-pressed', String(i === vue)));
+      puces.forEach((b, i) => b.setAttribute('aria-pressed', String(modeles[i] === modele)));
+    }
+    function choisir(n) { modele = n; marquer(); }
+    function aller(i) { piste.scrollTo({ left: i * piste.clientWidth, behavior: 'smooth' }); }
+    piste.addEventListener('scroll', () => {
+      const i = Math.round(piste.scrollLeft / (piste.clientWidth || 1));
+      if (i === vue || !photos[i]) return;
+      vue = i;
+      if (modeles.includes(photos[i].nom)) modele = photos[i].nom;
+      marquer();
+    }, { passive: true });
+    marquer();
+    return {
+      modele: () => modele,
+      bloc: h('div', { class: 'b-photos' }, h('div', { class: 'b-fiche-photo' }, piste, p.vedette ? h('span', { class: 'b-vedette' }, L('Vedette', 'Featured')) : null),
+        photos.length > 1 ? h('div', { class: 'b-vignettes' }, vignettes) : null),
+      choix: modeles.length ? h('fieldset', { class: 'b-modeles' }, h('legend', null, L('Couleur ou modèle', 'Colour or style')), puces) : null,
+    };
   }
 
   // ------------------------------------------------------------ histoire, boutiques, contact
@@ -524,54 +573,132 @@
   }
 
   // ------------------------------------------------------------ fenêtre panier
+  let etape = 1;
+  const numeroOm = () => texte(infos.om_numero);
+  function omActif() { return !!numeroOm(); }
+  const zones = () => (Array.isArray(infos.zones) ? liste(infos.zones).filter((z) => texte(z.nom)) : zonesParDefaut(boutique.devise));
+  const choisi = (nom) => { const el = fc.querySelector('input[name=' + nom + ']:checked'); return el ? el.value : ''; };
+  // Frais : un nombre si la boutique l'a fixé, sinon null (« à confirmer »).
+  function frais() {
+    const z = zones().find((x) => texte(x.nom) === choisi('zone'));
+    return z && /^\d{1,11}$/.test(String(z.prix == null ? '' : z.prix)) ? Number(z.prix) : null;
+  }
+  const libFrais = (f) => (f == null ? L('À confirmer', 'To be confirmed') : f === 0 ? L('Offerte', 'Free') : argent(f, boutique.devise));
+
+  function rendreRecaps() {
+    const f = frais();
+    fc.querySelectorAll('[data-recap]').forEach((z) => vider(z).append(
+      h('div', null, h('span', null, L('Produits', 'Products')), h('span', null, argent(totalPanier(), boutique.devise))),
+      h('div', null, h('span', null, L('Livraison', 'Delivery')), h('span', null, choisi('zone') || !zones().length ? libFrais(f) : '—')),
+      h('div', null, h('span', null, 'Total'), h('span', null, argent(totalPanier() + (f || 0), boutique.devise)))));
+    $('#btn-commander').textContent = L('Valider ma commande · ', 'Place my order · ') + argent(totalPanier() + (f || 0), boutique.devise);
+  }
+
   function rendreLignes() {
     const z = vider($('#lignes-panier'));
-    panier.forEach((q, id) => {
-      const p = produits.find((x) => x.id === id);
-      if (!p) return;
+    panier.forEach((q, cle) => {
+      const a = article(cle);
+      if (!a.p) return;
       z.append(h('li', null,
-        h('span', { class: 'v-l-nom' }, p.nom),
-        h('span', { class: 'v-l-prix' }, argent(p.prix * q, boutique.devise)),
+        h('span', { class: 'v-l-nom' }, nomArticle(a)),
+        h('span', { class: 'v-l-prix' }, argent(a.p.prix * q, boutique.devise)),
         h('div', { class: 'v-quantite' },
-          h('button', { type: 'button', 'aria-label': L('Retirer un ', 'Remove one ') + p.nom, onclick: () => changer(id, -1) }, '−'),
+          h('button', { type: 'button', 'aria-label': L('Retirer un ', 'Remove one ') + nomArticle(a), onclick: () => changer(cle, -1) }, '−'),
           h('span', null, String(q)),
-          h('button', { type: 'button', 'aria-label': L('Ajouter un ', 'Add one ') + p.nom, onclick: () => changer(id, 1) }, '+')),
-        h('span', { class: 'aide', style: { 'text-align': 'right', 'align-self': 'center' } }, argent(p.prix, boutique.devise) + L(' l\'unité', ' each'))));
+          h('button', { type: 'button', 'aria-label': L('Ajouter un ', 'Add one ') + nomArticle(a), onclick: () => changer(cle, 1) }, '+')),
+        h('span', { class: 'aide', style: { 'text-align': 'right', 'align-self': 'center' } }, argent(a.p.prix, boutique.devise) + L(' l\'unité', ' each'))));
     });
-    $('#total-panier').textContent = argent(totalPanier(), boutique.devise);
+    rendreRecaps();
     if (panier.size === 0) dlg.close();
   }
 
+  function rendreZones(choix) {
+    const l = zones();
+    $('#bloc-zones').hidden = !l.length;
+    vider($('#zones')).append(...l.map((z) => {
+      const nom = texte(z.nom);
+      const prix = /^\d{1,11}$/.test(String(z.prix == null ? '' : z.prix)) ? libFrais(Number(z.prix)) : null;
+      return h('label', null, h('input', { type: 'radio', name: 'zone', value: nom, checked: nom === choix, onchange: () => { majLieu(); rendreRecaps(); } }), h('span', null, nom, prix ? h('small', null, prix) : null));
+    }));
+    majLieu();
+  }
+  // Ville à écrire : pour l'intérieur du pays, ou quand la boutique n'a pas de liste de zones.
+  const demandeLieu = () => !zones().length || choisi('zone') === INTERIEUR;
+  function majLieu() {
+    $('#champ-lieu').hidden = !demandeLieu();
+    $('#lib-lieu').textContent = zones().length ? L('Votre préfecture ou ville', 'Your prefecture or town') : L('Votre ville ou commune', 'Your town or area');
+  }
+
+  function rendrePaiements() {
+    const avant = choisi('paiement');
+    const l = [];
+    if (omActif()) l.push(['orange_money', 'tel', 'Orange Money', L('Vous envoyez l\'argent sur le numéro de la boutique', 'You send the money to the shop\'s number')]);
+    if (!infos.sans_livraison || !l.length) l.push(['livraison', 'camion', L('Payer à la livraison', 'Pay on delivery'), L('Vous payez quand vous recevez la commande', 'You pay when you receive your order')]);
+    vider($('#paiements')).append(...l.map(([v, ic, nom, aide]) => h('label', null,
+      h('input', { type: 'radio', name: 'paiement', value: v, checked: l.length === 1 || v === avant }), h('span', null, icone(ic, 24), h('strong', null, nom), h('small', null, aide)))));
+  }
+
+  function allerEtape(n) {
+    etape = n;
+    fc.querySelectorAll('[data-etape]').forEach((z) => { z.hidden = Number(z.dataset.etape) !== n; });
+    dlg.querySelectorAll('.c-etapes i').forEach((i, k) => i.classList.toggle('fait', k < n));
+    $('#titre-panier').textContent = [L('Où livrer ?', 'Where to deliver?'), L('Le paiement', 'Payment'), L('Commande prête', 'Order ready')][n - 1];
+    fc.querySelectorAll('.c-message').forEach(vider);
+    dlg.scrollTop = 0;
+  }
+
   function ouvrirPanier() {
-    $('#corps-panier').hidden = false; $('#merci').hidden = true;
-    vider($('#commande-message'));
-    try {
-      const c = JSON.parse(localStorage.getItem(cleClient) || '{}');
-      if (!fc.nom.value) fc.nom.value = c.nom || '';
-      if (!fc.tel.value) fc.tel.value = c.tel || '';
-      if (!fc.adresse.value) fc.adresse.value = c.adresse || '';
-    } catch (e) { /* rien */ }
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem(cleClient) || '{}') || {}; } catch (e) { /* rien */ }
+    for (const k of ['nom', 'tel', 'lieu', 'quartier', 'repere']) if (!fc.elements[k].value) fc.elements[k].value = c[k] || '';
+    rendreZones(choisi('zone') || c.zone);
+    rendrePaiements();
+    allerEtape(1);
     rendreLignes();
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
   }
   dlg.querySelector('[data-fermer]').addEventListener('click', () => dlg.close());
+  $('#btn-retour').addEventListener('click', () => allerEtape(1));
+
+  fc.addEventListener('input', () => fc.querySelectorAll('.c-message').forEach(vider));
 
   // ------------------------------------------------------------ commande
-  function messageWhatsapp(numero, lignes, total, client) {
+  function lireClient() {
+    const v = (k) => fc.elements[k].value.trim();
+    const zone = choisi('zone');
+    // La zone envoyée reste celle de la liste (elle fixe les frais) ; la ville précise va avec le quartier.
+    return {
+      nom: v('nom'), tel: v('tel'), lieu: v('lieu'), repere: v('repere'), note: v('note'), choix: zone,
+      zone: zones().length ? zone : v('lieu'), quartierSeul: v('quartier'),
+      quartier: zone === INTERIEUR ? [v('quartier'), v('lieu')].filter(Boolean).join(', ').slice(0, 80) : v('quartier'),
+    };
+  }
+  function erreurClient(c) {
+    if (!panier.size) return L('Votre panier est vide.', 'Your cart is empty.');
+    if (c.nom.length < 2) return ['nom', L('Écrivez votre nom.', 'Please enter your name.')];
+    if (!/^\+?[0-9]{6,15}$/.test(c.tel.replace(/[^\d+]/g, ''))) return ['tel', L('Écrivez un numéro de téléphone valable.', 'Please enter a valid phone number.')];
+    if (zones().length && !c.choix) return L('Choisissez votre commune.', 'Please choose your area.');
+    if (demandeLieu() && c.lieu.length < 2) return ['lieu', L('Écrivez votre ville.', 'Please enter your town.')];
+    if (c.quartierSeul.length < 2) return ['quartier', L('Écrivez votre quartier ou village.', 'Please enter your neighbourhood.')];
+    return null;
+  }
+
+  function messageWhatsapp(numero, lignes, total, f, client, paiement) {
     const dev = boutique.devise;
-    const t = [];
-    t.push(`Bonjour ${boutique.nom}, je voudrais commander :`);
-    t.push('');
-    t.push(numero ? `Commande N° ${numero}` : 'Commande (sans numéro : la connexion était lente)');
-    for (const l of lignes) t.push(`${l.qte} x ${l.nom} : ${argent(l.prix * l.qte, dev)}`);
-    t.push('');
-    t.push(`Total : ${argent(total, dev)}`);
-    t.push('');
-    t.push(`Nom : ${client.nom}`);
-    t.push(`Téléphone : ${client.tel}`);
-    if (client.adresse) t.push(`Adresse : ${client.adresse}`);
-    if (client.note) t.push(`Note : ${client.note}`);
-    return t.join('\n');
+    return [
+      `Bonjour ${boutique.nom}, je voudrais commander :`, '',
+      numero ? `Commande N° ${numero}` : 'Commande (sans numéro : la connexion était lente)',
+      ...lignes.map((l) => `${l.qte} x ${l.nom} : ${argent(l.prix * l.qte, dev)}`), '',
+      `Livraison : ${f == null ? 'à confirmer' : f === 0 ? 'offerte' : argent(f, dev)}`,
+      `Total : ${argent(total + (f || 0), dev)}`,
+      `Paiement : ${paiement === 'orange_money' ? 'Orange Money' : 'à la livraison'}`, '',
+      `Nom : ${client.nom}`,
+      `Téléphone : ${client.tel}`,
+      `Commune : ${client.zone}`,
+      `Quartier : ${client.quartier}`,
+      client.repere ? `Repère : ${client.repere}` : null,
+      client.note ? `Note : ${client.note}` : null,
+    ].filter((x) => x !== null).join('\n');
   }
 
   function codeErreur(err) {
@@ -579,68 +706,104 @@
     return Object.keys(ERREURS_CONNUES).find((k) => msg.includes(k)) || null;
   }
 
+  // Tant que la fonction « commander » n'est pas dans la base, on passe par l'ancienne :
+  // le modèle et le paiement sont alors écrits dans la note.
+  async function envoyerCommande(articles, client, paiement, f) {
+    const r = await sb.rpc('commander', {
+      p_slug: slug, p_articles: articles, p_nom: client.nom, p_tel: client.tel, p_zone: client.zone, p_quartier: client.quartier,
+      p_repere: client.repere || null, p_paiement: paiement, p_note: client.note || null,
+    });
+    if (!r.error || r.error.code !== 'PGRST202') return r;
+    const modeles = articles.filter((a) => a.modele).map((a) => `${a.qte} x ${article(a.id).p.nom} : ${a.modele}`);
+    const note = [`Paiement : ${paiement === 'orange_money' ? 'Orange Money' : 'à la livraison'}`, `Livraison : ${f == null ? 'à confirmer' : argent(f, boutique.devise)}`, ...modeles, client.note].filter(Boolean).join('\n').slice(0, 500);
+    const ancien = await sb.rpc('passer_commande', {
+      p_slug: slug, p_articles: articles.map(({ id, qte }) => ({ id, qte })), p_nom: client.nom, p_tel: client.tel,
+      p_adresse: [client.quartier, client.zone, client.repere].filter(Boolean).join(', '), p_note: note,
+    });
+    if (ancien.data) { ancien.data.articles = null; ancien.data.frais = f; }
+    return ancien;
+  }
+
   fc.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const zone = $('#commande-message');
-    vider(zone);
-    const client = {
-      nom: fc.nom.value.trim(),
-      tel: fc.tel.value.trim(),
-      adresse: fc.adresse.value.trim(),
-      note: fc.note.value.trim(),
-    };
-    const erreur = (t) => zone.append(h('div', { class: 'message message-erreur', role: 'alert' }, t));
-    if (client.nom.length < 2) return erreur(L('Écrivez votre nom.', 'Please enter your name.'));
-    if (!/^\+?[0-9]{6,15}$/.test(client.tel.replace(/[^\d+]/g, ''))) return erreur(L('Écrivez un numéro de téléphone valable.', 'Please enter a valid phone number.'));
-    if (!panier.size) return erreur(L('Votre panier est vide.', 'Your cart is empty.'));
-    if (estDemo) return toast(L('Démonstration : la commande n\'est pas envoyée.', 'Demo: the order is not sent.'));
-    try { localStorage.setItem(cleClient, JSON.stringify({ nom: client.nom, tel: client.tel, adresse: client.adresse })); } catch (er) { /* rien */ }
+    if (etape === 3) return;
+    const erreur = (t) => { vider(fc.querySelector(`[data-etape="${etape}"] .c-message`)).append(h('div', { class: 'message message-erreur' }, t)); };
+    const client = lireClient();
+    const souci = erreurClient(client);
+    if (souci) {
+      if (etape !== 1) allerEtape(1);
+      if (Array.isArray(souci)) { erreur(souci[1]); fc.elements[souci[0]].focus(); } else erreur(souci);
+      return;
+    }
+    if (etape === 1) {
+      try { localStorage.setItem(cleClient, JSON.stringify({ nom: client.nom, tel: client.tel, zone: client.choix, lieu: client.lieu, quartier: client.quartierSeul, repere: client.repere })); } catch (er) { /* rien */ }
+      allerEtape(2);
+      vider($('#adresse-choisie')).append(icone('lieu', 18), [client.quartier, client.zone, client.repere].filter(Boolean).join(', '));
+      return;
+    }
+    const paiement = choisi('paiement');
+    if (!paiement) return erreur(L('Choisissez un moyen de paiement.', 'Please choose a payment method.'));
 
-    const btn = $('#btn-commander');
-    btn.disabled = true; btn.textContent = L('Envoi de la commande…', 'Sending your order…');
-
-    const articles = [...panier].map(([id, qte]) => ({ id, qte }));
-    const lignesLocales = articles.map((a) => { const p = produits.find((x) => x.id === a.id); return { nom: p.nom, prix: p.prix, qte: a.qte }; });
-
+    const articles = [...panier].map(([cle, qte]) => { const a = article(cle); return a.modele ? { id: a.p.id, qte, modele: a.modele } : { id: a.p.id, qte }; });
+    let lignes = [...panier].map(([cle, qte]) => { const a = article(cle); return { nom: nomArticle(a), prix: a.p.prix, qte }; });
     let numero = null;
-    let lignes = lignesLocales;
     let total = totalPanier();
+    let f = frais();
 
-    // La base a 5 secondes pour répondre. Sinon, WhatsApp s'ouvre quand même : on ne perd jamais une vente.
-    const appel = sb.rpc('passer_commande', {
-      p_slug: slug, p_articles: articles, p_nom: client.nom, p_tel: client.tel,
-      p_adresse: client.adresse || null, p_note: client.note || null,
-    });
-    const r = await Promise.race([appel, delai(5000).then(() => ({ lent: true }))]).catch((er) => ({ error: er }));
-
-    if (!r.lent && r.error) {
-      const code = codeErreur(r.error);
-      if (code) {
-        btn.disabled = false; btn.textContent = L('Commander sur WhatsApp', 'Order on WhatsApp');
-        if (code === 'produit_indisponible') {
-          if (await chargerProduits()) { lirePanier(); sauverPanier(); rendrePage(false); rendreLignes(); }
+    if (!estDemo) {
+      const btn = $('#btn-commander');
+      btn.disabled = true; btn.textContent = L('Envoi de la commande…', 'Sending your order…');
+      // La base a 6 secondes pour répondre. Sinon, WhatsApp s'ouvre quand même : on ne perd jamais une vente.
+      const r = await Promise.race([envoyerCommande(articles, client, paiement, f), delai(6000).then(() => ({ lent: true }))]).catch((er) => ({ error: er }));
+      btn.disabled = false; rendreRecaps();
+      if (!r.lent && r.error) {
+        const code = codeErreur(r.error);
+        if (code) {
+          if (code === 'produit_indisponible' && await chargerProduits()) { lirePanier(); sauverPanier(); rendrePage(false); rendreLignes(); }
+          return erreur(ERREURS_CONNUES[code][langue === 'en' ? 1 : 0]);
         }
-        return erreur(ERREURS_CONNUES[code][langue === 'en' ? 1 : 0]);
+        // erreur inconnue (réseau…) : on envoie quand même sur WhatsApp
+      } else if (!r.lent && r.data) {
+        numero = r.data.numero; total = r.data.total;
+        f = r.data.frais == null ? null : Number(r.data.frais);
+        if (r.data.articles) lignes = r.data.articles.map((a) => ({ nom: a.nom, prix: a.prix, qte: a.qte }));
       }
-      // erreur inconnue (réseau…) : on envoie quand même sur WhatsApp
-    } else if (!r.lent && r.data) {
-      numero = r.data.numero;
-      total = r.data.total;
-      lignes = (r.data.articles || []).map((a) => ({ nom: a.nom, prix: a.prix, qte: a.qte }));
     }
 
-    const texte = messageWhatsapp(numero, lignes, total, client);
-    const url = `https://wa.me/${chiffres(boutique.whatsapp)}?text=${encodeURIComponent(texte)}`;
-
+    const message = messageWhatsapp(numero, lignes, total, f, client, paiement);
     panier.clear(); sauverPanier(); rafraichir();
-    fc.note.value = '';
-    btn.disabled = false; btn.textContent = L('Commander sur WhatsApp', 'Order on WhatsApp');
-
-    $('#corps-panier').hidden = true; $('#merci').hidden = false;
-    $('#merci-numero').textContent = numero ? 'N° ' + numero : L('Commande prête', 'Order ready');
-    $('#merci-wa').href = url;
-    location.href = url;
+    fc.elements.note.value = '';
+    allerEtape(3);
+    rendreMerci(numero, total, f, paiement, message);
+    // Avec Orange Money, le client lit d'abord le numéro et le montant ; sinon WhatsApp s'ouvre tout de suite.
+    if (!estDemo && paiement === 'livraison') location.href = lienWhatsapp(message);
   });
+
+  function copiable(lib, affiche, valeur) {
+    return h('div', { class: 'c-copier' }, h('div', null, h('small', null, lib), h('strong', null, affiche)),
+      h('button', { type: 'button', class: 'b-btn b-btn-ligne', onclick: async () => {
+        try { await navigator.clipboard.writeText(valeur); toast(L('Copié.', 'Copied.')); } catch (e) { toast(L('Copie impossible : notez-le.', 'Could not copy: please write it down.')); }
+      } }, L('Copier', 'Copy')));
+  }
+
+  function rendreMerci(numero, total, f, paiement, message) {
+    const somme = total + (f || 0);
+    const om = paiement === 'orange_money';
+    vider($('#merci')).append(h('div', { class: 'v-merci' },
+      h('p', null, numero ? L('Commande enregistrée', 'Order saved') : L('Votre commande', 'Your order')),
+      h('span', { class: 'mono' }, numero ? 'N° ' + numero : estDemo ? L('Démonstration', 'Demo') : L('Prête à envoyer', 'Ready to send')),
+      om ? h('div', { class: 'c-om' },
+        h('h3', null, L('Payer avec Orange Money', 'Pay with Orange Money')),
+        copiable(L('Numéro de la boutique', 'Shop number') + (texte(infos.om_nom) ? ' · ' + texte(infos.om_nom) : ''), numeroOm(), chiffres(numeroOm())),
+        copiable(f == null ? L('Montant des produits', 'Products amount') : L('Montant à envoyer', 'Amount to send'), argent(somme, boutique.devise), String(somme)),
+        h('ol', null,
+          f == null ? h('li', null, L('Attendez que la boutique vous confirme le prix de la livraison.', 'Wait for the shop to confirm the delivery price.')) : null,
+          h('li', null, L('Envoyez l\'argent à ce numéro. Vérifiez le nom qui s\'affiche avant de valider.', 'Send the money to this number. Check the name shown before you confirm.')),
+          h('li', null, L('Envoyez la commande sur WhatsApp, avec la capture du paiement.', 'Send the order on WhatsApp, with a screenshot of the payment.'))))
+        : h('p', { class: 'aide' }, L('Vous payez à la livraison : ', 'You pay on delivery: ') + argent(somme, boutique.devise) + (f == null ? L(' + livraison à confirmer', ' + delivery to be confirmed') : '')),
+      lienWa({ class: 'v-commander' }, message, icone('whatsapp', 22), L('Envoyer sur WhatsApp', 'Send on WhatsApp')),
+      estDemo ? h('p', { class: 'aide', style: { 'margin-top': '14px' } }, L('Démonstration : rien n\'a été envoyé et il n\'y a rien à payer.', 'Demo: nothing was sent and there is nothing to pay.')) : null));
+  }
 
   charger();
 })();

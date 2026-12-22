@@ -481,6 +481,16 @@ dialog::backdrop { background: rgba(20, 17, 15, .5); }
 .element-liste { border: 1px solid var(--ligne); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
 .element-liste .champ { margin-bottom: 10px; }
 
+[data-liste=zones] .element-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+[data-liste=zones] .element-liste .champ { margin-bottom: 4px; }
+[data-liste=zones] .element-liste .btn { grid-column: 1 / -1; justify-self: start; }
+.photos-liste { display: grid; gap: 10px; margin-bottom: 10px; }
+.photos-liste:empty { display: none; }
+.photos-liste > div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: center; }
+.photos-liste .vignette { width: 88px; height: 88px; }
+.commande .frais, .commande .reglement { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; font-size: 15px; }
+.commande .reglement { padding: 8px 8px 8px 14px; background: var(--bissap-pale); border-radius: var(--r-s); font-weight: 600; }
+
 .fiche-qr { display: none; }
 @media (max-width: 899px) { .app-entete .bas { display: none !important; } }
 

@@ -1,11 +1,13 @@
 // Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
-  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, habiller, dateCourte, dateLongue } = window.Y;
+  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, habiller, zonesParDefaut, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   // « vitrine » (contenu personnalisé) arrive avec la migration 20261222_vitrine_personnalisee.sql.
   // Tant qu'elle n'est pas passée, le tableau de bord marche sans ces champs.
   let COLS_BOUTIQUE = 'vitrine,id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
+  // Livraison, paiement et photos multiples : migration 20261222_livraison_paiement_photos.sql (voir etat.extension).
+  const COLS_LIVRAISON = ',zone,quartier,repere,frais_livraison,paiement,paye';
   const COLS_COMMANDE = 'id,boutique_id,numero,client_nom,client_tel,adresse,note,articles,total,statut,created_at';
   const RE_SLUG = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
   const STATUTS = { nouvelle: 'Nouvelle', en_preparation: 'En préparation', livree: 'Livrée', annulee: 'Annulée' };
@@ -13,7 +15,7 @@
 
   const etat = {
     user: null, boutique: null, produits: [], commandes: [],
-    filtre: 'toutes', vue: 'apercu', canal: null, arrivees: new Set(), demarre: false,
+    filtre: 'toutes', vue: 'apercu', canal: null, arrivees: new Set(), demarre: false, extension: false,
   };
   let recuperation = /type=recovery/.test(location.hash);
 
@@ -239,6 +241,7 @@
     $('#entete-boutique').textContent = etat.boutique.nom;
     const voir = $('#voir-boutique');
     voir.href = lienVitrine(etat.boutique.slug); voir.hidden = false;
+    etat.extension = !(await sb.from('commandes').select('paiement').limit(1)).error;
     await Promise.all([chargerProduits(), chargerCommandes()]);
     ecouterCommandes();
     remplirFormBoutique();
@@ -253,7 +256,7 @@
     etat.produits = data || [];
   }
   async function chargerCommandes() {
-    const { data, error } = await sb.from('commandes').select(COLS_COMMANDE)
+    const { data, error } = await sb.from('commandes').select(COLS_COMMANDE + (etat.extension ? COLS_LIVRAISON : ''))
       .eq('boutique_id', etat.boutique.id).order('created_at', { ascending: false }).limit(500);
     if (error) toast('Impossible de charger les commandes.', 'erreur');
     etat.commandes = data || [];
@@ -425,14 +428,24 @@
       h('p', { class: 'coord' },
         h('a', { href: 'tel:' + tel.replace(/[^\d+]/g, '') }, tel),
         waClient ? [' · ', h('a', { href: waClient, target: '_blank', rel: 'noopener' }, 'Écrire sur WhatsApp')] : null),
-      c.adresse ? h('p', { class: 'coord' }, c.adresse) : null,
+      c.zone ? h('p', { class: 'coord' }, h('strong', null, c.quartier + ', ' + c.zone), c.repere ? h('br') : null, c.repere ? 'Repère : ' + c.repere : null)
+        : c.adresse ? h('p', { class: 'coord' }, c.adresse) : null,
       h('ul', null, articles.map((a) => h('li', null,
         h('span', null, `${a.qte} × ${a.nom}`),
         h('span', null, argent(a.sous_total != null ? a.sous_total : a.prix * a.qte, dev))))),
-      h('div', { class: 'total' }, h('span', null, 'Total'), h('span', null, argent(c.total, dev))),
+      c.zone ? h('div', { class: 'frais' }, h('span', null, 'Livraison'), h('span', null, c.frais_livraison == null ? 'À confirmer' : c.frais_livraison ? argent(c.frais_livraison, dev) : 'Offerte')) : null,
+      h('div', { class: 'total' }, h('span', null, 'Total'), h('span', null, argent(Number(c.total) + Number(c.frais_livraison || 0), dev))),
+      c.paiement ? h('div', { class: 'reglement' }, h('span', null, c.paiement === 'orange_money' ? 'Orange Money' : 'Paiement à la livraison', c.paye ? ' · Payé' : ' · Pas encore payé'),
+        h('button', { type: 'button', class: 'btn btn-ligne btn-petit', 'aria-pressed': String(!!c.paye), onclick: () => marquerPaye(c) }, c.paye ? 'Annuler' : 'Argent reçu')) : null,
       c.note ? h('p', { class: 'note' }, c.note) : null,
       h('div', { class: 'actions' }, [['en_preparation', 'En préparation'], ['livree', 'Livrée'], ['annulee', 'Annulée']].map(([st, lib]) =>
         h('button', { type: 'button', class: 'btn btn-ligne btn-petit', 'aria-pressed': String(c.statut === st), onclick: () => changerStatut(c, st) }, lib))));
+  }
+
+  async function marquerPaye(c) {
+    c.paye = !c.paye; rendreTout();
+    const { error } = await sb.from('commandes').update({ paye: c.paye }).eq('id', c.id);
+    if (error) { c.paye = !c.paye; rendreTout(); toast("Le changement n'a pas été enregistré. Réessayez.", 'erreur'); }
   }
 
   async function changerStatut(c, st) {
@@ -479,12 +492,14 @@
   }
 
   let produitEdite = null;
-  let fichierPhoto = null;
+  let photosProduit = [];
   const fp = $('#form-produit');
   const dlg = $('#dialog-produit');
 
   function ouvrirProduit(p) {
-    produitEdite = p || null; fichierPhoto = null;
+    produitEdite = p || null;
+    const connues = p && Array.isArray(p.photos) ? p.photos.filter((x) => x && urlSure(x.url)) : [];
+    photosProduit = connues.length ? connues.map((x) => ({ url: x.url, nom: x.nom || '' })) : p && urlSure(p.photo_url) ? [{ url: p.photo_url, nom: '' }] : [];
     fp.reset();
     $('#titre-produit').textContent = p ? 'Modifier le produit' : 'Nouveau produit';
     $('#produit-devise').textContent = symbole(devise());
@@ -493,7 +508,7 @@
       fp.categorie.value = p.categorie || ''; fp.description.value = p.description || '';
       fp.actif.checked = p.actif; fp.vedette.checked = !!p.vedette; fp.stock.value = p.stock || '';
     } else fp.actif.checked = true;
-    const v = $('#produit-vignette'); v.replaceWith(Object.assign(vignette(p && p.photo_url, p && p.nom), { id: 'produit-vignette' }));
+    rendrePhotosProduit();
     $('#btn-supprimer-produit').hidden = !p;
     const dl = vider($('#liste-categories'));
     [...new Set(etat.produits.map((x) => x.categorie).filter(Boolean))].forEach((c) => dl.append(h('option', { value: c })));
@@ -503,13 +518,27 @@
   $('#btn-ajouter-produit').addEventListener('click', () => ouvrirProduit(null));
   dlg.querySelector('[data-fermer]').addEventListener('click', () => dlg.close());
 
-  $('#produit-fichier').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    fichierPhoto = f;
-    const apercu = h('img', { class: 'vignette', id: 'produit-vignette', alt: '', src: URL.createObjectURL(f) });
-    $('#produit-vignette').replaceWith(apercu);
-  });
+  // La première photo est celle des listes. Sans la migration des photos, une seule est possible.
+  function rendrePhotosProduit() {
+    const max = etat.extension ? 6 : 1;
+    const l = photosProduit;
+    vider($('#photos-produit')).append(
+      h('div', { class: 'photos-liste' }, l.map((ph, i) => h('div', null,
+        h('img', { class: 'vignette', src: ph.url, alt: '' }),
+        h('div', null,
+          max > 1 ? h('input', { type: 'text', maxlength: 40, value: ph.nom || '', placeholder: 'Couleur ou modèle (facultatif)', 'aria-label': 'Couleur ou modèle de la photo ' + (i + 1), oninput: (e) => { ph.nom = e.target.value; } }) : null,
+          h('div', null,
+            i > 0 ? h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => { l.unshift(l.splice(i, 1)[0]); rendrePhotosProduit(); } }, 'Mettre en premier') : null,
+            h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => { l.splice(i, 1); rendrePhotosProduit(); } }, 'Retirer')))))),
+      l.length < max ? h('label', { class: 'btn btn-ligne btn-petit' }, max > 1 ? 'Ajouter des photos' : 'Choisir une photo',
+        h('input', { type: 'file', accept: 'image/*', class: 'sr', multiple: max > 1, onchange: (e) => {
+          for (const f of [...e.target.files].slice(0, max - l.length)) l.push({ fichier: f, url: URL.createObjectURL(f), nom: '' });
+          rendrePhotosProduit();
+        } })) : '');
+    $('#aide-photos').textContent = max > 1
+      ? 'Mettez au moins 3 photos, 6 au maximum. Si le produit existe en plusieurs couleurs ou modèles, écrivez le nom sous chaque photo : le client pourra choisir.'
+      : 'Prise avec le téléphone, c\'est très bien.';
+  }
 
   fp.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -521,12 +550,13 @@
     const prix = Number(prixTxt);
     if (prix > 1e11) return message(zone, 'Ce prix est trop grand.');
     await occupe(fp.querySelector('[type=submit]'), async () => {
-      let photo_url = produitEdite ? produitEdite.photo_url : null;
-      if (fichierPhoto) {
-        const r = await envoyerImage(fichierPhoto);
+      for (const ph of photosProduit) {
+        if (!ph.fichier) continue;
+        const r = await envoyerImage(ph.fichier);
         if (r.erreur) return message(zone, r.erreur);
-        photo_url = r.url;
+        ph.url = r.url; delete ph.fichier;
       }
+      const photo_url = photosProduit.length ? photosProduit[0].url : null;
       const champs = {
         nom, prix, photo_url,
         categorie: fp.categorie.value.trim() || null,
@@ -534,6 +564,7 @@
         actif: fp.actif.checked,
       };
       if (perso()) Object.assign(champs, { vedette: fp.vedette.checked, stock: fp.stock.value || null });
+      if (etat.extension) champs.photos = photosProduit.map((x) => { const nom = (x.nom || '').trim(); return nom ? { url: x.url, nom } : { url: x.url }; });
       const req = produitEdite
         ? sb.from('produits').update(champs).eq('id', produitEdite.id).select().single()
         : sb.from('produits').insert(Object.assign({ boutique_id: etat.boutique.id, ordre: etat.produits.length }, champs)).select().single();
@@ -558,9 +589,10 @@
   const fb = $('#form-boutique');
 
   // Contenu personnalisé. Les photos gardent leur fichier jusqu'à l'enregistrement : { url } ou { fichier, url: blob }.
-  const TEXTES = ['slogan', 'depuis', 'livraison', 'histoire', 'citation', 'signature', 'role', 'horaires', 'email', 'instagram', 'facebook', 'tiktok'];
+  const TEXTES = ['slogan', 'depuis', 'livraison', 'histoire', 'citation', 'signature', 'role', 'horaires', 'email', 'instagram', 'facebook', 'tiktok', 'om_numero', 'om_nom'];
   const PHOTOS = ['couverture', 'histoire_photo', 'galerie'];
   const LISTES = {
+    zones: [['nom', 'Zone ou commune', 80], ['prix', 'Prix de la livraison', 11]],
     lieux: [['nom', 'Nom', 80], ['adresse', 'Adresse', 200], ['tel', 'Téléphone', 30], ['horaires', 'Horaires', 120]],
     avis: [['texte', 'Avis', 400], ['nom', 'Nom du client', 80], ['ville', 'Ville', 80]],
   };
@@ -570,7 +602,8 @@
     const v = etat.boutique.vitrine || {};
     TEXTES.forEach((c) => { fb['v_' + c].value = v[c] || ''; });
     PHOTOS.forEach((c) => { photos[c] = [].concat(v[c] || []).filter(urlSure).map((url) => ({ url })); rendrePhotos(c); });
-    Object.keys(LISTES).forEach((c) => { listes[c] = (Array.isArray(v[c]) ? v[c] : []).map((x) => Object.assign({}, x)); rendreListe(c); });
+    fb.cod.checked = !v.sans_livraison;
+    Object.keys(LISTES).forEach((c) => { listes[c] = (Array.isArray(v[c]) ? v[c] : c === 'zones' ? zonesParDefaut(etat.boutique.devise) : []).map((x) => Object.assign({}, x)); rendreListe(c); });
   }
 
   function rendrePhotos(cle) {
@@ -594,7 +627,7 @@
     if (zone.dataset.aide) zone.append(h('p', { class: 'aide', style: { margin: '0 0 12px' } }, zone.dataset.aide));
     listes[cle].forEach((x, i) => zone.append(h('div', { class: 'element-liste' },
       LISTES[cle].map(([c, nom, max]) => h('label', { class: 'champ' }, h('span', null, nom),
-        h(c === 'texte' ? 'textarea' : 'input', { type: c === 'texte' ? null : 'text', maxlength: max, value: x[c] || '', oninput: (e) => { x[c] = e.target.value; } }))),
+        h(c === 'texte' ? 'textarea' : 'input', { type: c === 'texte' ? null : 'text', maxlength: max, value: x[c] == null ? '' : String(x[c]), inputmode: c === 'prix' ? 'numeric' : null, oninput: (e) => { x[c] = e.target.value; } }))),
       h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => { listes[cle].splice(i, 1); rendreListe(cle); } }, 'Retirer'))));
     if (listes[cle].length < Number(zone.dataset.max)) {
       zone.append(h('button', { type: 'button', class: 'btn btn-ligne btn-petit', onclick: () => { listes[cle].push({}); rendreListe(cle); } }, zone.dataset.ajouter));
@@ -611,6 +644,11 @@
   async function preparerPerso() {
     const v = lireTextesPerso();
     if (v.depuis && !/^(19|20)\d\d$/.test(v.depuis)) return { erreur: "L'année d'ouverture doit avoir 4 chiffres, par exemple 2019." };
+    if (v.om_numero && !/^\+?\d{8,15}$/.test(v.om_numero.replace(/[\s.-]/g, ''))) return { erreur: 'Vérifiez le numéro Orange Money.' };
+    if (!fb.cod.checked) {
+      if (!v.om_numero) return { erreur: 'Gardez au moins un moyen de paiement : Orange Money ou paiement à la livraison.' };
+      v.sans_livraison = true;
+    }
     for (const cle of PHOTOS) {
       for (const p of photos[cle]) {
         if (!p.fichier) continue;
@@ -622,9 +660,16 @@
       if (urls.length) v[cle] = cle === 'galerie' ? urls : urls[0];
     }
     for (const cle of Object.keys(LISTES)) {
-      const l = listes[cle].map((x) => Object.fromEntries(LISTES[cle].map(([c]) => [c, (x[c] || '').trim()]).filter(([, t]) => t))).filter((x) => Object.keys(x).length);
+      const l = listes[cle].map((x) => Object.fromEntries(LISTES[cle].map(([c]) => [c, String(x[c] == null ? '' : x[c]).trim()]).filter(([, t]) => t))).filter((x) => Object.keys(x).length);
       if (cle === 'avis' && l.some((x) => !x.texte || !x.nom)) return { erreur: 'Chaque avis a besoin du texte et du nom du client.' };
-      if (l.length) v[cle] = l;
+      if (cle === 'zones') {
+        for (const z of l) {
+          if (!z.nom) return { erreur: 'Chaque zone de livraison a besoin d\'un nom.' };
+          if (z.prix != null) z.prix = z.prix.replace(/[\s\u00a0\u202f.]/g, '');
+          if (z.prix && !/^\d+$/.test(z.prix)) return { erreur: 'Le prix de livraison doit être un nombre entier. Exemple : 20000' };
+        }
+      }
+      if (l.length || cle === 'zones') v[cle] = l;
     }
     return { vitrine: v };
   }
