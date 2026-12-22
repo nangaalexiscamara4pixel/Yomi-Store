@@ -1,9 +1,11 @@
 // Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
-  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, accentLisible, dateCourte, dateLongue } = window.Y;
+  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, habiller, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
-  const COLS_BOUTIQUE = 'id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
+  // « vitrine » (contenu personnalisé) arrive avec la migration 20261222_vitrine_personnalisee.sql.
+  // Tant qu'elle n'est pas passée, le tableau de bord marche sans ces champs.
+  let COLS_BOUTIQUE = 'vitrine,id,proprietaire,slug,nom,whatsapp,devise,description,ville,logo_url,theme_couleur,theme_mode,essai_jusqu_au,paye_jusqu_au,created_at';
   const COLS_COMMANDE = 'id,boutique_id,numero,client_nom,client_tel,adresse,note,articles,total,statut,created_at';
   const RE_SLUG = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
   const STATUTS = { nouvelle: 'Nouvelle', en_preparation: 'En préparation', livree: 'Livrée', annulee: 'Annulée' };
@@ -29,6 +31,7 @@
     try { return await fn(); } finally { btn.disabled = false; btn.textContent = texte; }
   }
   function lienVitrine(slug) { return location.origin + '/b/' + slug; }
+  const perso = () => COLS_BOUTIQUE.startsWith('vitrine,');
   function devise() { return etat.boutique ? etat.boutique.devise : 'GNF'; }
   function majuscule(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 
@@ -62,8 +65,8 @@
       return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
     } catch (e) { return null; }
   }
-  async function envoyerImage(fichier) {
-    const blob = await reduireImage(fichier);
+  async function envoyerImage(fichier, max) {
+    const blob = await reduireImage(fichier, max);
     if (!blob) return { erreur: 'Ce format de photo ne passe pas. Essayez une photo JPG ou PNG.' };
     const chemin = `${etat.user.id}/${crypto.randomUUID()}.jpg`;
     const { error } = await sb.storage.from('produits').upload(chemin, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
@@ -169,7 +172,12 @@
     if (etat.demarre && etat.user && etat.user.id === user.id) return;
     etat.user = user; etat.demarre = true;
     if (/access_token|type=/.test(location.hash)) history.replaceState(null, '', location.pathname);
-    const { data, error } = await sb.from('boutiques').select(COLS_BOUTIQUE).eq('proprietaire', user.id).maybeSingle();
+    const lire = () => sb.from('boutiques').select(COLS_BOUTIQUE).eq('proprietaire', user.id).maybeSingle();
+    let { data, error } = await lire();
+    if (error && error.code === '42703') {
+      COLS_BOUTIQUE = COLS_BOUTIQUE.replace('vitrine,', '');
+      ({ data, error } = await lire());
+    }
     if (error) {
       etat.demarre = false;
       afficherAuth('connexion');
@@ -204,6 +212,7 @@
     const slug = fa.slug.value.trim().replace(/^-+|-+$/g, '');
     if (nom.length < 2) return message(zone, 'Donnez un nom à votre boutique.');
     if (!RE_WHATSAPP.test(whatsapp)) return message(zone, 'Le numéro WhatsApp doit commencer par l\'indicatif, par exemple +224 620 00 00 00.');
+    if (slug === 'demo') return message(zone, 'Ce lien est réservé. Choisissez-en un autre.');
     if (!RE_SLUG.test(slug)) return message(zone, 'Le lien doit avoir de 3 à 30 caractères : lettres minuscules, chiffres et tirets.');
     await occupe(fa.querySelector('[type=submit]'), async () => {
       const { data, error } = await sb.from('boutiques')
@@ -225,6 +234,7 @@
   // ------------------------------------------------------------ tableau de bord
   async function ouvrirTableau() {
     ecran('ecran-tableau');
+    $('#perso').hidden = $('#produit-perso').hidden = !perso();
     $('#bas-menu').hidden = false;
     $('#entete-boutique').textContent = etat.boutique.nom;
     const voir = $('#voir-boutique');
@@ -481,7 +491,7 @@
     if (p) {
       fp.nom.value = p.nom; fp.prix.value = String(p.prix);
       fp.categorie.value = p.categorie || ''; fp.description.value = p.description || '';
-      fp.actif.checked = p.actif;
+      fp.actif.checked = p.actif; fp.vedette.checked = !!p.vedette; fp.stock.value = p.stock || '';
     } else fp.actif.checked = true;
     const v = $('#produit-vignette'); v.replaceWith(Object.assign(vignette(p && p.photo_url, p && p.nom), { id: 'produit-vignette' }));
     $('#btn-supprimer-produit').hidden = !p;
@@ -523,6 +533,7 @@
         description: fp.description.value.trim() || null,
         actif: fp.actif.checked,
       };
+      if (perso()) Object.assign(champs, { vedette: fp.vedette.checked, stock: fp.stock.value || null });
       const req = produitEdite
         ? sb.from('produits').update(champs).eq('id', produitEdite.id).select().single()
         : sb.from('produits').insert(Object.assign({ boutique_id: etat.boutique.id, ordre: etat.produits.length }, champs)).select().single();
@@ -545,6 +556,78 @@
 
   // ------------------------------------------------------------ ma boutique
   const fb = $('#form-boutique');
+
+  // Contenu personnalisé. Les photos gardent leur fichier jusqu'à l'enregistrement : { url } ou { fichier, url: blob }.
+  const TEXTES = ['slogan', 'depuis', 'livraison', 'histoire', 'citation', 'signature', 'role', 'horaires', 'email', 'instagram', 'facebook', 'tiktok'];
+  const PHOTOS = ['couverture', 'histoire_photo', 'galerie'];
+  const LISTES = {
+    lieux: [['nom', 'Nom', 80], ['adresse', 'Adresse', 200], ['tel', 'Téléphone', 30], ['horaires', 'Horaires', 120]],
+    avis: [['texte', 'Avis', 400], ['nom', 'Nom du client', 80], ['ville', 'Ville', 80]],
+  };
+  let photos = {}; let listes = {};
+
+  function remplirPerso() {
+    const v = etat.boutique.vitrine || {};
+    TEXTES.forEach((c) => { fb['v_' + c].value = v[c] || ''; });
+    PHOTOS.forEach((c) => { photos[c] = [].concat(v[c] || []).filter(urlSure).map((url) => ({ url })); rendrePhotos(c); });
+    Object.keys(LISTES).forEach((c) => { listes[c] = (Array.isArray(v[c]) ? v[c] : []).map((x) => Object.assign({}, x)); rendreListe(c); });
+  }
+
+  function rendrePhotos(cle) {
+    const zone = vider(fb.querySelector('[data-photos=' + cle + ']'));
+    const max = Number(zone.dataset.max || 1);
+    const maj = () => { rendrePhotos(cle); rendreApercuVitrine(); };
+    zone.append(h('div', { class: 'photos-perso' }, photos[cle].map((p, i) => h('div', null,
+      h('img', { class: 'vignette', src: p.url, alt: '' }),
+      h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => { photos[cle].splice(i, 1); maj(); } }, 'Retirer')))));
+    if (photos[cle].length >= max) return;
+    zone.append(h('label', { class: 'btn btn-ligne btn-petit' }, max > 1 ? 'Ajouter des photos' : 'Choisir une photo',
+      h('input', { type: 'file', accept: 'image/*', class: 'sr', multiple: max > 1, onchange: (e) => {
+        e.stopPropagation();
+        for (const f of [...e.target.files].slice(0, max - photos[cle].length)) photos[cle].push({ fichier: f, url: URL.createObjectURL(f) });
+        maj();
+      } })));
+  }
+
+  function rendreListe(cle) {
+    const zone = vider(fb.querySelector('[data-liste=' + cle + ']'));
+    if (zone.dataset.aide) zone.append(h('p', { class: 'aide', style: { margin: '0 0 12px' } }, zone.dataset.aide));
+    listes[cle].forEach((x, i) => zone.append(h('div', { class: 'element-liste' },
+      LISTES[cle].map(([c, nom, max]) => h('label', { class: 'champ' }, h('span', null, nom),
+        h(c === 'texte' ? 'textarea' : 'input', { type: c === 'texte' ? null : 'text', maxlength: max, value: x[c] || '', oninput: (e) => { x[c] = e.target.value; } }))),
+      h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => { listes[cle].splice(i, 1); rendreListe(cle); } }, 'Retirer'))));
+    if (listes[cle].length < Number(zone.dataset.max)) {
+      zone.append(h('button', { type: 'button', class: 'btn btn-ligne btn-petit', onclick: () => { listes[cle].push({}); rendreListe(cle); } }, zone.dataset.ajouter));
+    }
+  }
+
+  function lireTextesPerso() {
+    const v = {};
+    TEXTES.forEach((c) => { const t = fb['v_' + c].value.trim(); if (t) v[c] = t; });
+    return v;
+  }
+
+  // Envoie les nouvelles photos puis rend le contenu complet à enregistrer.
+  async function preparerPerso() {
+    const v = lireTextesPerso();
+    if (v.depuis && !/^(19|20)\d\d$/.test(v.depuis)) return { erreur: "L'année d'ouverture doit avoir 4 chiffres, par exemple 2019." };
+    for (const cle of PHOTOS) {
+      for (const p of photos[cle]) {
+        if (!p.fichier) continue;
+        const r = await envoyerImage(p.fichier, cle === 'couverture' ? 1920 : 1200);
+        if (r.erreur) return r;
+        p.url = r.url; delete p.fichier;
+      }
+      const urls = photos[cle].map((p) => p.url);
+      if (urls.length) v[cle] = cle === 'galerie' ? urls : urls[0];
+    }
+    for (const cle of Object.keys(LISTES)) {
+      const l = listes[cle].map((x) => Object.fromEntries(LISTES[cle].map(([c]) => [c, (x[c] || '').trim()]).filter(([, t]) => t))).filter((x) => Object.keys(x).length);
+      if (cle === 'avis' && l.some((x) => !x.texte || !x.nom)) return { erreur: 'Chaque avis a besoin du texte et du nom du client.' };
+      if (l.length) v[cle] = l;
+    }
+    return { vitrine: v };
+  }
   let logoFichier = null;   // nouveau fichier choisi
   let logoRetire = false;
   let logoApercu = null;    // URL d'aperçu (blob ou storage)
@@ -564,6 +647,7 @@
     });
     fb.querySelectorAll('input[name=theme_mode]').forEach((r) => { r.checked = r.value === b.theme_mode; });
     majLogoVignette();
+    remplirPerso();
   }
 
   function majLogoVignette() {
@@ -603,6 +687,7 @@
       theme_couleur: coul ? coul.value : etat.boutique.theme_couleur,
       theme_mode: mode ? mode.value : etat.boutique.theme_mode,
       logo: logoRetire ? null : logoApercu,
+      vitrine: Object.assign(lireTextesPerso(), photos.couverture && photos.couverture[0] ? { couverture: photos.couverture[0].url } : {}),
     };
   }
 
@@ -614,19 +699,27 @@
     const exemples = etat.produits.filter((p) => p.actif).slice(0, 2);
     while (exemples.length < 2) exemples.push({ nom: 'Votre produit', prix: 10000, photo_url: null });
     const logo = v.logo
-      ? h('img', { class: 'v-logo', alt: '', src: v.logo })
-      : h('div', { class: 'v-logo-lettre' }, (v.nom.charAt(0) || '?').toUpperCase());
-    vider(zone).append(h('div', { class: 'vitrine v-mini' + (v.theme_mode === 'sombre' ? ' sombre' : ''), style: { '--accent': v.theme_couleur, '--accent-heros': accentLisible(v.theme_couleur) } },
-      h('div', { class: 'v-mini-tete' }, logo, h('span', null, v.nom || 'Votre boutique')),
-      h('div', { class: 'v-heros' }, h('div', { class: 'v-heros-txt' },
-        h('p', { class: 'v-eyebrow' }, v.ville ? 'Boutique en ligne · ' + v.ville : 'Boutique en ligne'),
-        h('h1', null, v.nom || 'Votre boutique'),
-        v.description ? h('p', { class: 'v-heros-desc' }, v.description) : null,
-        h('div', { class: 'v-heros-actions' }, h('span', { class: 'v-btn v-btn-accent' }, 'Voir les produits')))),
-      h('div', { class: 'v-grille' }, exemples.map((p) => h('div', { class: 'v-produit' },
-        h('div', { class: 'v-photo-cadre' }, urlSure(p.photo_url) ? h('img', { class: 'v-photo', src: urlSure(p.photo_url), alt: '' }) : h('div', { class: 'v-photo-vide' }, p.nom.charAt(0).toUpperCase())),
-        h('div', { class: 'v-txt' }, h('h3', null, p.nom), h('div', { class: 'v-prix' }, argent(p.prix, dev))),
-        h('button', { type: 'button', class: 'v-ajouter', tabindex: '-1' }, 'Ajouter'))))));
+      ? h('img', { class: 'b-logo', alt: '', src: v.logo })
+      : h('div', { class: 'b-logo b-logo-lettre' }, (v.nom.charAt(0) || '?').toUpperCase());
+    const slogan = v.vitrine.slogan || '';
+    const k = slogan.indexOf(',');
+    const titre = !slogan ? h('h1', null, v.nom || 'Votre boutique')
+      : k > 0 && k < slogan.length - 1 ? h('h1', null, slogan.slice(0, k + 1), h('em', null, slogan.slice(k + 1).trim())) : h('h1', null, slogan);
+    const mini = h('div', { class: 'boutique b-mini' },
+      h('div', { class: 'b-mini-tete' }, logo, h('span', null, v.nom || 'Votre boutique')),
+      h('div', { class: 'b-heros' + (v.vitrine.couverture ? ' avec-photo' : '') },
+        v.vitrine.couverture ? h('img', { class: 'b-heros-fond', src: v.vitrine.couverture, alt: '' }) : null,
+        h('div', null,
+          h('p', { class: 'b-badge' }, v.vitrine.depuis ? 'Depuis ' + v.vitrine.depuis : v.ville || 'Boutique en ligne'),
+          titre,
+          slogan ? h('p', { class: 'b-heros-nom' }, v.nom) : null,
+          v.description ? h('p', { class: 'b-heros-desc' }, v.description) : null,
+          h('div', { class: 'b-boutons' }, h('span', { class: 'b-btn b-btn-accent' }, 'Découvrir nos produits')))),
+      h('div', { class: 'b-grille' }, exemples.map((p) => h('div', { class: 'b-carte' },
+        h('div', { class: 'b-carte-photo' }, urlSure(p.photo_url) ? h('img', { src: urlSure(p.photo_url), alt: '' }) : h('span', { class: 'b-sans-photo' }, p.nom.charAt(0).toUpperCase())),
+        h('div', { class: 'b-carte-txt' }, h('h3', null, p.nom), h('div', { class: 'b-prix' }, argent(p.prix, dev)))))));
+    habiller(mini, v.theme_couleur, v.theme_mode === 'sombre');
+    vider(zone).append(mini);
   }
 
   fb.addEventListener('submit', async (e) => {
@@ -644,8 +737,14 @@
         if (r.erreur) return toast(r.erreur, 'erreur');
         logo_url = r.url;
       }
+      let supplement = {};
+      if (perso()) {
+        const r = await preparerPerso();
+        if (r.erreur) return toast(r.erreur, 'erreur');
+        supplement = { vitrine: r.vitrine };
+      }
       const { data, error } = await sb.from('boutiques').update({
-        nom, whatsapp, logo_url,
+        ...supplement, nom, whatsapp, logo_url,
         description: v.description || null, ville: v.ville || null,
         theme_couleur: v.theme_couleur, theme_mode: v.theme_mode,
       }).eq('id', etat.boutique.id).select(COLS_BOUTIQUE).single();

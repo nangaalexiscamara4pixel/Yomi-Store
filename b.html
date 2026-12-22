@@ -8,34 +8,35 @@
   <link rel="icon" href="/assets/symbole.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500..700;1,500&family=Dancing+Script:wght@600&family=Geist:wght@400..700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/boutique.css">
 </head>
 <body>
-<div class="vitrine" id="vitrine">
-  <div class="v-message" id="chargement"><p class="discret">Chargement de la boutique…</p></div>
+<div class="boutique" id="vitrine">
+  <div class="b-message" id="chargement"><p class="discret">Chargement de la boutique…</p></div>
 </div>
 
 <dialog id="dialog-panier" aria-labelledby="titre-panier">
   <form id="form-commande" novalidate>
-    <div class="dialog-tete"><h2 id="titre-panier">Votre commande</h2><button type="button" class="fermer" data-fermer aria-label="Fermer">×</button></div>
+    <div class="dialog-tete"><h2 id="titre-panier" data-en="Your order">Votre commande</h2><button type="button" class="fermer" data-fermer aria-label="Fermer">×</button></div>
     <div class="dialog-corps" id="corps-panier">
       <ul class="v-lignes" id="lignes-panier"></ul>
       <div class="v-total"><span>Total</span><span id="total-panier"></span></div>
       <div id="commande-message"></div>
-      <label class="champ"><span>Votre nom</span><input type="text" name="nom" maxlength="80" autocomplete="name" required></label>
-      <label class="champ"><span>Votre téléphone</span><input type="tel" name="tel" inputmode="tel" autocomplete="tel" placeholder="+224 620 00 00 00" required></label>
-      <label class="champ"><span>Adresse de livraison</span><input type="text" name="adresse" maxlength="300" autocomplete="street-address" placeholder="Quartier, avenue, numéro, repère"></label>
-      <label class="champ"><span>Note (facultatif)</span><textarea name="note" maxlength="500" placeholder="Heure de livraison, précisions…"></textarea></label>
-      <button type="submit" class="v-commander" id="btn-commander">Commander sur WhatsApp</button>
-      <p class="aide" style="text-align:center;margin-top:10px">WhatsApp s'ouvre avec votre commande prête à envoyer. Vous payez directement la boutique.</p>
+      <label class="champ"><span data-en="Your name">Votre nom</span><input type="text" name="nom" maxlength="80" autocomplete="name" required></label>
+      <label class="champ"><span data-en="Your phone">Votre téléphone</span><input type="tel" name="tel" inputmode="tel" autocomplete="tel" placeholder="+224 620 00 00 00" required></label>
+      <label class="champ"><span data-en="Delivery address">Adresse de livraison</span><input type="text" name="adresse" maxlength="300" autocomplete="street-address" data-en="District, street, number, landmark" placeholder="Quartier, avenue, numéro, repère"></label>
+      <label class="champ"><span data-en="Note (optional)">Note (facultatif)</span><textarea name="note" maxlength="500" data-en="Delivery time, details…" placeholder="Heure de livraison, précisions…"></textarea></label>
+      <button type="submit" class="v-commander" id="btn-commander" data-en="Order on WhatsApp">Commander sur WhatsApp</button>
+      <p class="aide" data-en="WhatsApp opens with your order ready to send. You pay the shop directly." style="text-align:center;margin-top:10px">WhatsApp s'ouvre avec votre commande prête à envoyer. Vous payez directement la boutique.</p>
     </div>
     <div class="dialog-corps" id="merci" hidden>
       <div class="v-merci">
-        <p>Commande enregistrée</p>
+        <p data-en="Order saved">Commande enregistrée</p>
         <span class="mono" id="merci-numero"></span>
-        <p class="aide" id="merci-texte">Si WhatsApp ne s'est pas ouvert, touchez le bouton ci-dessous et envoyez le message.</p>
-        <a class="v-commander" id="merci-wa" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px">Ouvrir WhatsApp</a>
+        <p class="aide" id="merci-texte" data-en="If WhatsApp did not open, tap the button below and send the message.">Si WhatsApp ne s'est pas ouvert, touchez le bouton ci-dessous et envoyez le message.</p>
+        <a class="v-commander" id="merci-wa" data-en="Open WhatsApp" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px">Ouvrir WhatsApp</a>
       </div>
     </div>
   </form>
@@ -46,6 +47,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js"></script>
 <script src="/assets/commun.js"></script>
+<script src="/assets/demo.js"></script>
 <script src="/assets/vitrine.js"></script>
 </body>
 </html>

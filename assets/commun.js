@@ -17,7 +17,7 @@
   const ANCIENNES = { CDF: "FC", XAF: "FCFA", KES: "KSh", RWF: "FRw", UGX: "USh", TZS: "TSh", BIF: "FBu", NGN: "₦", GHS: "GH₵" };
   function symbole(devise) { return (DEVISES[devise] && DEVISES[devise].sym) || ANCIENNES[devise] || devise || ""; }
 
-  // Couleurs proposées aux commerçants pour leur vitrine (texte blanc lisible sur chacune)
+  // Couleurs proposées aux commerçants pour leur vitrine (le texte posé dessus est choisi par texteSur)
   const COULEURS = [
     { nom: "Orange mangue", hex: "#E05A0C" },
     { nom: "Chocolat", hex: "#4A2C1E" },
@@ -27,6 +27,8 @@
     { nom: "Noix de kola", hex: "#8A5A12" },
     { nom: "Corail", hex: "#D9483B" },
     { nom: "Nuit", hex: "#1C1511" },
+    { nom: "Or", hex: "#C9A646" },
+    { nom: "Framboise", hex: "#C2185B" },
   ];
 
   const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -105,13 +107,35 @@
     setTimeout(() => t.remove(), 4200);
   }
 
-  // Couleur des boutons sur fond vert nuit : une teinte trop sombre devient rose.
-  function accentLisible(hex) {
-    const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
-    if (!m) return "#E05A0C";
-    const n = parseInt(m[1], 16);
-    const l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-    return l < 0.25 ? "#E05A0C" : hex;
+  // Luminance relative (WCAG), pour choisir un texte lisible sur la couleur du commerçant.
+  function luminance(hex) {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function texteSur(hex) { return 1.05 / (luminance(hex) + 0.05) >= 3.4 ? "#FFFFFF" : "#14100D"; }
+  // Même teinte, éclaircie jusqu'à être lisible sur les sections sombres.
+  function accentSurSombre(hex) {
+    let v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const enHex = () => "#" + v.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+    while (luminance(enHex()) < 0.22) v = v.map((x) => x + (255 - x) * 0.1);
+    return enHex();
+  }
+
+  // Même teinte, foncée jusqu'à être lisible en petit texte sur fond clair.
+  function accentSurClair(hex) {
+    let v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const enHex = () => "#" + v.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+    while (luminance(enHex()) > 0.16) v = v.map((x) => x * 0.94);
+    return enHex();
+  }
+  // Pose les couleurs de la boutique sur un élément (vitrine ou aperçu).
+  function habiller(el, couleur, sombre) {
+    const c = /^#[0-9a-f]{6}$/i.test(couleur || "") ? couleur : "#E05A0C";
+    el.style.setProperty("--accent", c);
+    el.style.setProperty("--sur-accent", texteSur(c));
+    el.style.setProperty("--accent-nuit", accentSurSombre(c));
+    el.style.setProperty("--accent-txt", sombre ? accentSurSombre(c) : accentSurClair(c));
+    el.classList.toggle("sombre", !!sombre);
   }
 
   function delai(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -120,5 +144,5 @@
   const dateCourte = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const dateLongue = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, accentLisible, JOURS, dateCourte, dateLongue };
+  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, habiller, JOURS, dateCourte, dateLongue };
 })();

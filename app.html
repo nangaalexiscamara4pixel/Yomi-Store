@@ -9,8 +9,9 @@
   <link rel="icon" href="/assets/symbole.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500..700;1,500&family=Dancing+Script:wght@600&family=Geist:wght@400..700&family=Geist+Mono:wght@500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/boutique.css">
 </head>
 <body>
 
@@ -168,6 +169,34 @@
               <label><input type="radio" name="theme_mode" value="sombre"> Sombre</label>
             </div>
           </fieldset>
+          <div id="perso" hidden>
+            <p class="aide" style="margin-bottom:12px">Tout est facultatif : une partie vide n'apparaît pas dans votre boutique.</p>
+            <details class="volet"><summary>Accueil</summary><div>
+              <div class="champ"><span>Grande photo d'accueil</span><div data-photos="couverture"></div><span class="aide">Une photo large de votre boutique ou de vos produits.</span></div>
+              <label class="champ"><span>Phrase d'accueil</span><input type="text" name="v_slogan" maxlength="90" placeholder="L'élégance, cousue main"><span class="aide">Ce qui suit la virgule s'affiche en couleur.</span></label>
+              <label class="champ"><span>Ouverte depuis (année)</span><input type="text" name="v_depuis" inputmode="numeric" maxlength="4" placeholder="2019"></label>
+              <label class="champ"><span>Livraison</span><input type="text" name="v_livraison" maxlength="60" placeholder="Livraison partout à Conakry"></label>
+            </div></details>
+            <details class="volet"><summary>Notre histoire</summary><div>
+              <label class="champ"><span>Votre histoire</span><textarea name="v_histoire" maxlength="3000" rows="6" placeholder="Comment la boutique a commencé, ce qui compte pour vous…"></textarea></label>
+              <div class="champ"><span>Photo</span><div data-photos="histoire_photo"></div></div>
+              <label class="champ"><span>Une phrase de vous</span><textarea name="v_citation" maxlength="300"></textarea></label>
+              <label class="champ"><span>Votre nom</span><input type="text" name="v_signature" maxlength="80"></label>
+              <label class="champ"><span>Votre rôle</span><input type="text" name="v_role" maxlength="60" placeholder="Fondatrice"></label>
+            </div></details>
+            <details class="volet"><summary>Photos de la boutique</summary><div>
+              <div data-photos="galerie" data-max="6"></div><span class="aide">Jusqu'à 6 photos : la boutique, l'équipe, vos clients avec leur accord.</span>
+            </div></details>
+            <details class="volet"><summary>Points de vente</summary><div data-liste="lieux" data-max="6" data-ajouter="Ajouter un point de vente"></div></details>
+            <details class="volet"><summary>Avis de clients</summary><div data-liste="avis" data-max="6" data-ajouter="Ajouter un avis" data-aide="Recopiez seulement de vrais avis, avec l'accord du client."></div></details>
+            <details class="volet"><summary>Contact et réseaux</summary><div>
+              <label class="champ"><span>Horaires</span><input type="text" name="v_horaires" maxlength="120" placeholder="Lundi à samedi, 9 h à 19 h"></label>
+              <label class="champ"><span>E-mail</span><input type="email" name="v_email" maxlength="120"></label>
+              <label class="champ"><span>Instagram</span><input type="text" name="v_instagram" maxlength="120" placeholder="@votreboutique"></label>
+              <label class="champ"><span>Facebook</span><input type="text" name="v_facebook" maxlength="120" placeholder="votreboutique"></label>
+              <label class="champ"><span>TikTok</span><input type="text" name="v_tiktok" maxlength="120" placeholder="@votreboutique"></label>
+            </div></details>
+          </div>
           <button class="btn btn-primaire btn-large" type="submit">Enregistrer</button>
         </form>
 
@@ -234,6 +263,10 @@
       <label class="champ"><span>Catégorie</span><input type="text" name="categorie" maxlength="60" list="liste-categories" placeholder="Gâteaux, Boissons…"></label>
       <datalist id="liste-categories"></datalist>
       <label class="champ"><span>Description (facultatif)</span><textarea name="description" maxlength="500"></textarea></label>
+      <div id="produit-perso" hidden>
+        <label class="champ"><span>Stock</span><select name="stock"><option value="">Ne pas afficher</option><option value="en_stock">En stock</option><option value="limite">Stock limité</option><option value="rupture">Rupture de stock</option></select></label>
+        <label class="case"><input type="checkbox" name="vedette"> Produit vedette, montré en premier</label>
+      </div>
       <label class="case"><input type="checkbox" name="actif" checked> Visible dans la boutique</label>
     </div>
     <div class="dialog-pied">
