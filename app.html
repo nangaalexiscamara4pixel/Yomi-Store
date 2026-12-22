@@ -150,7 +150,7 @@
           <label class="champ"><span>Description</span><textarea name="description" maxlength="500" placeholder="Ce que vous vendez, vos heures d'ouverture, la livraison…"></textarea></label>
           <label class="champ"><span>Ville et quartier</span><input type="text" name="ville" maxlength="80" placeholder="Conakry · Kipé"></label>
           <label class="champ"><span>Numéro WhatsApp</span><input type="tel" name="whatsapp" inputmode="tel" required></label>
-          <label class="champ"><span>Monnaie</span><select name="devise"></select><span class="aide">Vos prix gardent le même nombre : 120 000 reste 120 000 dans la nouvelle monnaie.</span></label>
+          <label class="champ"><span>Monnaie</span><select name="devise"></select><span class="aide">Le choix s'enregistre tout de suite. Vos prix gardent le même nombre : 120 000 reste 120 000 dans la nouvelle monnaie.</span></label>
           <div class="champ"><span>Logo</span>
             <div class="photo-choix">
               <div id="logo-vignette" class="vignette"></div>
@@ -260,7 +260,11 @@
         <span class="aide" id="aide-photos">Prises avec le téléphone, c'est très bien.</span>
       </div>
       <label class="champ"><span>Nom</span><input type="text" name="nom" maxlength="120" required></label>
-      <label class="champ"><span>Prix (<span id="produit-devise"></span>)</span><input type="text" name="prix" inputmode="numeric" placeholder="12000" required><span class="aide">Un nombre entier, sans virgule.</span></label>
+      <div class="prix-monnaie">
+        <label class="champ"><span>Prix</span><input type="text" name="prix" inputmode="numeric" placeholder="12000" required></label>
+        <label class="champ"><span>Monnaie</span><select name="devise"></select></label>
+        <span class="aide">Un nombre entier, sans virgule. La monnaie est la même pour tous les produits de la boutique.</span>
+      </div>
       <label class="champ"><span>Catégorie</span><input type="text" name="categorie" maxlength="60" list="liste-categories" placeholder="Gâteaux, Boissons…"></label>
       <datalist id="liste-categories"></datalist>
       <label class="champ"><span>Description (facultatif)</span><textarea name="description" maxlength="500"></textarea></label>

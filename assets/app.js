@@ -195,7 +195,7 @@
   // Une ancienne monnaie, absente de la liste, reste proposée à la boutique qui l'utilise.
   function remplirDevises(sel, choix) {
     vider(sel);
-    for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.nom} (${d.sym})`));
+    for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.sym} · ${d.nom}`));
     if (!DEVISES[choix]) sel.append(h('option', { value: choix }, choix));
     sel.value = choix;
   }
@@ -507,7 +507,7 @@
     photosProduit = connues.length ? connues.map((x) => ({ url: x.url, nom: x.nom || '' })) : p && urlSure(p.photo_url) ? [{ url: p.photo_url, nom: '' }] : [];
     fp.reset();
     $('#titre-produit').textContent = p ? 'Modifier le produit' : 'Nouveau produit';
-    $('#produit-devise').textContent = symbole(devise());
+    remplirDevises(fp.devise, devise());
     if (p) {
       fp.nom.value = p.nom; fp.prix.value = String(p.prix);
       fp.categorie.value = p.categorie || ''; fp.description.value = p.description || '';
@@ -554,7 +554,10 @@
     if (!/^\d+$/.test(prixTxt)) return message(zone, 'Le prix doit être un nombre entier, sans virgule. Exemple : 12000');
     const prix = Number(prixTxt);
     if (prix > 1e11) return message(zone, 'Ce prix est trop grand.');
+    const autres = etat.produits.filter((x) => x !== produitEdite).length;
+    if (fp.devise.value !== devise() && autres && !confirm(`Passer toute la boutique en ${symbole(fp.devise.value)} ? Vos autres produits gardent le même nombre, dans la nouvelle monnaie.`)) return;
     await occupe(fp.querySelector('[type=submit]'), async () => {
+      if (!await changerMonnaie(fp.devise.value)) return message(zone, "La monnaie n'a pas été enregistrée. Réessayez.");
       for (const ph of photosProduit) {
         if (!ph.fichier) continue;
         const r = await envoyerImage(ph.fichier);
@@ -592,6 +595,26 @@
 
   // ------------------------------------------------------------ ma boutique
   const fb = $('#form-boutique');
+
+  // Une seule monnaie par boutique : le panier et les commandes additionnent les prix.
+  async function changerMonnaie(code) {
+    if (code === devise()) return true;
+    const { data, error } = await sb.from('boutiques').update({ devise: code }).eq('id', etat.boutique.id).select('devise').single();
+    if (error || !data || data.devise !== code) return false;
+    etat.boutique.devise = code;
+    remplirDevises(fb.devise, code);
+    if (listes.zones && !listes.zones.length) { listes.zones = zonesParDefaut(code); rendreListe('zones'); }
+    rendreTout();
+    return true;
+  }
+  fb.devise.addEventListener('change', async () => {
+    const code = fb.devise.value;
+    fb.devise.disabled = true;
+    const ok = await changerMonnaie(code).catch(() => false);
+    fb.devise.disabled = false;
+    if (!ok) { fb.devise.value = devise(); return toast("La monnaie n'a pas été enregistrée. Réessayez.", 'erreur'); }
+    toast('Monnaie enregistrée : ' + symbole(code) + '.');
+  });
 
   // Contenu personnalisé. Les photos gardent leur fichier jusqu'à l'enregistrement : { url } ou { fichier, url: blob }.
   const TEXTES = ['slogan', 'depuis', 'livraison', 'histoire', 'citation', 'signature', 'role', 'horaires', 'email', 'instagram', 'facebook', 'tiktok', 'om_numero', 'om_nom'];
