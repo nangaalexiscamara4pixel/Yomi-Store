@@ -603,7 +603,7 @@
     TEXTES.forEach((c) => { fb['v_' + c].value = v[c] || ''; });
     PHOTOS.forEach((c) => { photos[c] = [].concat(v[c] || []).filter(urlSure).map((url) => ({ url })); rendrePhotos(c); });
     fb.cod.checked = !v.sans_livraison;
-    Object.keys(LISTES).forEach((c) => { listes[c] = (Array.isArray(v[c]) ? v[c] : c === 'zones' ? zonesParDefaut(etat.boutique.devise) : []).map((x) => Object.assign({}, x)); rendreListe(c); });
+    Object.keys(LISTES).forEach((c) => { listes[c] = (Array.isArray(v[c]) && v[c].length ? v[c] : c === 'zones' ? zonesParDefaut(etat.boutique.devise) : []).map((x) => Object.assign({}, x)); rendreListe(c); });
   }
 
   function rendrePhotos(cle) {

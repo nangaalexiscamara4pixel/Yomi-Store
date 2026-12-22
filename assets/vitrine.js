@@ -576,7 +576,7 @@
   let etape = 1;
   const numeroOm = () => texte(infos.om_numero);
   function omActif() { return !!numeroOm(); }
-  const zones = () => (Array.isArray(infos.zones) ? liste(infos.zones).filter((z) => texte(z.nom)) : zonesParDefaut(boutique.devise));
+  const zones = () => { const l = liste(infos.zones).filter((z) => texte(z.nom)); return l.length ? l : zonesParDefaut(boutique.devise); };
   const choisi = (nom) => { const el = fc.querySelector('input[name=' + nom + ']:checked'); return el ? el.value : ''; };
   // Frais : un nombre si la boutique l'a fixé, sinon null (« à confirmer »).
   function frais() {
