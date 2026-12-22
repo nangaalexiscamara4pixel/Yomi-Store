@@ -192,11 +192,16 @@
 
   // ------------------------------------------------------------ assistant
   let slugManuel = false;
+  // Une ancienne monnaie, absente de la liste, reste proposée à la boutique qui l'utilise.
+  function remplirDevises(sel, choix) {
+    vider(sel);
+    for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.nom} (${d.sym})`));
+    if (!DEVISES[choix]) sel.append(h('option', { value: choix }, choix));
+    sel.value = choix;
+  }
   function afficherAssistant() {
     ecran('ecran-assistant');
-    const sel = $('#choix-devise'); vider(sel);
-    for (const [code, d] of Object.entries(DEVISES)) sel.append(h('option', { value: code }, `${d.nom} (${d.sym})`));
-    sel.value = 'GNF';
+    remplirDevises($('#choix-devise'), 'GNF');
     $('#domaine-lien').textContent = location.host + '/b/';
     message($('#assistant-message'), '');
   }
@@ -681,6 +686,7 @@
     const b = etat.boutique;
     fb.nom.value = b.nom; fb.description.value = b.description || '';
     fb.ville.value = b.ville || ''; fb.whatsapp.value = b.whatsapp;
+    remplirDevises(fb.devise, b.devise);
     logoFichier = null; logoRetire = false; logoApercu = urlSure(b.logo_url);
     const nuancier = vider($('#nuancier'));
     const actuelle = (b.theme_couleur || '').toUpperCase();
@@ -789,7 +795,7 @@
         supplement = { vitrine: r.vitrine };
       }
       const { data, error } = await sb.from('boutiques').update({
-        ...supplement, nom, whatsapp, logo_url,
+        ...supplement, nom, whatsapp, logo_url, devise: fb.devise.value,
         description: v.description || null, ville: v.ville || null,
         theme_couleur: v.theme_couleur, theme_mode: v.theme_mode,
       }).eq('id', etat.boutique.id).select(COLS_BOUTIQUE).single();
