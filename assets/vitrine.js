@@ -130,8 +130,22 @@
 
     lirePanier();
     rendreCadre();
+    chercherProprietaire();
     window.addEventListener('hashchange', () => rendrePage(true));
     window.addEventListener('scroll', majEntete, { passive: true });
+  }
+
+  // Le commerçant connecté voit en plus une barre pour ajouter un produit. Ses clients ne la voient jamais.
+  let proprietaire = false;
+  const barreProprietaire = () => h('div', { class: 'b-demo b-proprio' }, L('Votre boutique · ', 'Your shop · '), h('a', { href: '/app.html#ajouter-produit' }, L('Ajouter un produit', 'Add a product')));
+  async function chercherProprietaire() {
+    if (estDemo) return;
+    try {
+      const { data } = await sb.auth.getSession();
+      if (!data || !data.session) return;
+      const r = await sb.from('boutiques').select('id').eq('id', boutique.id).eq('proprietaire', data.session.user.id).maybeSingle();
+      if (r.data) { proprietaire = true; racine.prepend(barreProprietaire()); }
+    } catch (e) { /* la boutique marche sans cette barre */ }
   }
 
   async function chargerProduits() {
@@ -268,6 +282,7 @@
       mobile, h('span', { class: 'b-progres', id: 'progres' }));
 
     vider(racine).append(...[
+      proprietaire ? barreProprietaire() : null,
       estDemo ? h('div', { class: 'b-demo' }, L('Boutique de démonstration · ', 'Demo shop · '), h('a', { href: '/app.html#inscription' }, L('Créer la mienne', 'Create mine'))) : null,
       !ouverte(boutique) ? h('p', { class: 'b-fermee', role: 'status' }, L('Cette boutique ne prend pas de commandes en ce moment.', 'This shop is not taking orders right now.')) : null,
       entete,

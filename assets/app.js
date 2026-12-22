@@ -251,6 +251,8 @@
     ecouterCommandes();
     remplirFormBoutique();
     const demande = location.hash.replace('#', '');
+    // Lien « Ajouter un produit » que le commerçant voit sur sa propre boutique.
+    if (demande === 'ajouter-produit') { afficherVue('boutique'); return ouvrirProduit(null); }
     afficherVue(VUES.includes(demande) ? demande : 'apercu');
   }
 
@@ -319,7 +321,7 @@
     if (etat.vue === 'apercu') rendreApercu();
     if (etat.vue === 'commandes') rendreCommandes();
     if (etat.vue === 'produits') rendreProduits();
-    if (etat.vue === 'boutique') { rendreApercuVitrine(); rendrePartage(); }
+    if (etat.vue === 'boutique') { rendreBande(); rendreApercuVitrine(); rendrePartage(); }
     if (etat.vue === 'abonnement') rendreAbonnement();
   }
 
@@ -488,6 +490,14 @@
     }
   }
 
+  // Produits dans « Ma boutique », le plus récent d'abord ; toucher un produit ouvre sa fiche.
+  function rendreBande() {
+    const zone = vider($('#bande-produits'));
+    if (!etat.produits.length) return zone.append(h('p', { class: 'aide' }, 'Aucun produit pour le moment. Ajoutez le premier : une photo, un nom, un prix.'));
+    zone.append(...etat.produits.slice().reverse().map((p) => h('button', { type: 'button', class: p.actif ? '' : 'masque', 'aria-label': 'Modifier ' + p.nom, onclick: () => ouvrirProduit(p) },
+      vignette(p.photo_url, p.nom), h('strong', null, p.nom), h('span', null, p.actif ? argent(p.prix, devise()) : 'Masqué'))));
+  }
+
   async function basculerProduit(p) {
     const { error } = await sb.from('produits').update({ actif: !p.actif }).eq('id', p.id);
     if (error) return toast("Le changement n'a pas été enregistré.", 'erreur');
@@ -521,6 +531,7 @@
     dlg.showModal();
   }
   $('#btn-ajouter-produit').addEventListener('click', () => ouvrirProduit(null));
+  $('#btn-ajouter-produit-boutique').addEventListener('click', () => ouvrirProduit(null));
   dlg.querySelector('[data-fermer]').addEventListener('click', () => dlg.close());
 
   // La première photo est celle des listes. Sans la migration des photos, une seule est possible.
@@ -580,8 +591,8 @@
       if (error) return message(zone, "Le produit n'a pas été enregistré. Réessayez.");
       if (produitEdite) Object.assign(produitEdite, data); else etat.produits.push(data);
       dlg.close();
-      toast('Produit enregistré.');
-      rendreProduits();
+      toast(data.actif ? 'Produit enregistré. Vos clients le voient dans la boutique.' : 'Produit enregistré, mais masqué dans la boutique.');
+      rendreTout();
     });
   });
 
@@ -590,7 +601,7 @@
     const { error } = await sb.from('produits').delete().eq('id', produitEdite.id);
     if (error) return message($('#produit-message'), "Le produit n'a pas été supprimé.");
     etat.produits = etat.produits.filter((p) => p.id !== produitEdite.id);
-    dlg.close(); toast('Produit supprimé.'); rendreProduits();
+    dlg.close(); toast('Produit supprimé.'); rendreTout();
   });
 
   // ------------------------------------------------------------ ma boutique
@@ -770,7 +781,7 @@
     if (!zone || etat.vue !== 'boutique') return;
     const v = lireFormBoutique();
     const dev = devise();
-    const exemples = etat.produits.filter((p) => p.actif).slice(0, 2);
+    const exemples = etat.produits.filter((p) => p.actif).slice(-2).reverse();
     while (exemples.length < 2) exemples.push({ nom: 'Votre produit', prix: 10000, photo_url: null });
     const logo = v.logo
       ? h('img', { class: 'b-logo', alt: '', src: v.logo })

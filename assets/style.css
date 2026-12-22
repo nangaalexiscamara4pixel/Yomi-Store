@@ -484,6 +484,16 @@ dialog::backdrop { background: rgba(20, 17, 15, .5); }
 [data-liste=zones] .element-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 [data-liste=zones] .element-liste .champ { margin-bottom: 4px; }
 [data-liste=zones] .element-liste .btn { grid-column: 1 / -1; justify-self: start; }
+.bande-carte { margin-bottom: 16px; }
+.bande-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.bande-tete h2 { margin: 0; font-size: 18px; }
+.bande-tete .btn { white-space: nowrap; }
+.bande { display: flex; gap: 12px; overflow-x: auto; padding: 2px; }
+.bande button { flex: 0 0 124px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bande .vignette { width: 124px; height: 124px; margin-bottom: 8px; }
+.bande strong, .bande button > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.bande button > span { color: var(--gris); }
+.bande .masque { opacity: .55; }
 .prix-monnaie { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-bottom: 16px; }
 .prix-monnaie .champ { margin-bottom: 6px; min-width: 0; }
 .prix-monnaie .aide { grid-column: 1 / -1; }

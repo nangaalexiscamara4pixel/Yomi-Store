@@ -144,6 +144,10 @@
     <section class="vue" id="vue-boutique" hidden>
       <h1>Ma boutique</h1>
       <p class="sous-titre">Ce que vos clients voient quand ils ouvrent votre lien.</p>
+      <div class="carte bande-carte">
+        <div class="bande-tete"><h2>Vos produits</h2><button type="button" class="btn btn-primaire btn-petit" id="btn-ajouter-produit-boutique">Ajouter un produit</button></div>
+        <div class="bande" id="bande-produits"></div>
+      </div>
       <div class="deux-colonnes">
         <form id="form-boutique" class="carte" novalidate>
           <label class="champ"><span>Nom de la boutique</span><input type="text" name="nom" maxlength="80" required></label>
