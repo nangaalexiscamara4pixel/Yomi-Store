@@ -921,9 +921,9 @@
     };
   }
 
-  function lienPaiement() {
+  function lienPaiement(formule, prix) {
     const b = etat.boutique;
-    const texte = `Bonjour, je veux payer mon abonnement Yomi Store (${cfg.PRIX_MENSUEL} par mois).\nBoutique : ${b.nom}\nLien : ${lienVitrine(b.slug)}\nE-mail : ${etat.user.email}`;
+    const texte = `Bonjour, je veux payer mon abonnement Yomi Store, formule ${formule} (${prix} par mois).\nBoutique : ${b.nom}\nLien : ${lienVitrine(b.slug)}\nE-mail : ${etat.user.email}`;
     return `https://wa.me/${cfg.WHATSAPP_ABONNEMENT}?text=${encodeURIComponent(texte)}`;
   }
 
@@ -953,7 +953,7 @@
     } else if (a.actif) {
       libelle = 'Essai gratuit';
       jours = `${a.jours} jour${a.jours > 1 ? 's' : ''} restant${a.jours > 1 ? 's' : ''}`;
-      detail = `Votre essai se termine le ${dateLongue.format(a.fin)}. Ensuite, c'est ${cfg.PRIX_MENSUEL} par mois.`;
+      detail = `Votre essai se termine le ${dateLongue.format(a.fin)}. Ensuite, c'est ${cfg.PRIX_MENSUEL} par mois, ou ${cfg.PRIX_PREMIUM} avec notre aide.`;
       part = Math.min(1, a.jours / 14);
     } else {
       libelle = 'Boutique en pause';
@@ -965,7 +965,8 @@
     $('#abo-jours').textContent = jours;
     $('#abo-detail').textContent = detail;
     $('#abo-jauge').style.width = Math.round(part * 100) + '%';
-    $('#btn-payer').href = lienPaiement();
+    $('#btn-payer').href = lienPaiement('Standard', cfg.PRIX_MENSUEL);
+    $('#btn-payer-premium').href = lienPaiement('Premium', cfg.PRIX_PREMIUM);
     $('#abo-email').textContent = etat.user.email;
   }
 

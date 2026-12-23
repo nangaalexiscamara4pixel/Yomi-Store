@@ -5,4 +5,5 @@ window.YOMI_CONFIG = {
   SUPABASE_KEY: 'sb_publishable_CUqIiTT6pF7_lgy-YY7_dg_FHq2VIqT',
   WHATSAPP_ABONNEMENT: '224610324403',
   PRIX_MENSUEL: '10 $',
+  PRIX_PREMIUM: '15 $',
 };

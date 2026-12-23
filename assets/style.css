@@ -269,7 +269,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--f
 .moyen small { display: block; font-weight: 400; font-size: 12px; color: rgba(255, 255, 255, .55); }
 
 /* ---------- Prix ---------- */
-.prix-bloc { display: grid; gap: 16px; margin-top: 48px; }
+.formules { display: grid; gap: 16px; margin-top: 48px; }
+.formules .carte-prix { display: flex; flex-direction: column; }
+.formules .carte-prix.choisie { border: 2px solid var(--bissap); }
+.formules .nom { font-size: 18px; min-height: 28px; }
+.formules .carte-prix .tarif strong { font-size: 60px; }
+.formules .pour { margin-top: 16px; }
+.formules ul { flex: 1; align-content: start; }
+.note-prix { margin: 18px 0 32px; text-align: center; }
 .carte-prix { background: var(--blanc); border: 1px solid var(--ligne); border-radius: 24px; padding: 32px 28px; box-shadow: var(--ombre); }
 .carte-prix .nom { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
 .carte-prix .nom span { font-size: 12px; font-weight: 600; color: var(--bissap-fonce); background: var(--bissap-pale); padding: 4px 10px; border-radius: 99px; }
@@ -331,7 +338,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--f
   .etapes li { grid-template-columns: 1fr; border-top: 1px solid var(--encre); border-bottom: 0; padding-top: 24px; }
   .etapes li::before { grid-row: auto; margin-bottom: 18px; font-size: 64px; }
   .paiement { grid-template-columns: 1.1fr 1fr; padding: 64px; align-items: center; }
-  .prix-bloc { grid-template-columns: 1.15fr 1fr; }
+  .formules { grid-template-columns: repeat(3, 1fr); }
+  .garanties-rang { grid-template-columns: repeat(3, 1fr); }
   .faq-grille { grid-template-columns: .8fr 1.2fr; gap: 64px; }
   .appel-final .boite { padding: 88px 48px; }
   .pied .conteneur { grid-template-columns: 1fr auto; }
