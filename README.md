@@ -9,6 +9,7 @@ Boutique en ligne pour commerçants : les clients commandent depuis un lien, la 
 - `assets/demo.js` + `assets/demo/` : boutique de démonstration fictive, servie à `/b/demo` sans toucher à la base
 - `supabase/migrations/20261222_vitrine_personnalisee.sql` : champs personnalisés (colonne `vitrine`, produit vedette, stock), à passer une fois dans le SQL Editor
 - `supabase/migrations/20261222_livraison_paiement_photos.sql` : commune, quartier, repère, moyen de paiement et jusqu'à 6 photos par produit (fonction `commander`), à passer une fois dans le SQL Editor après le précédent
+- `supabase/migrations/20261223_supprimer_boutique.sql` : suppression d'une boutique par son propriétaire ou un administrateur (fonction `supprimer_boutique`), à passer une fois dans le SQL Editor ; la fin de l'essai et de l'abonnement est gardée si le commerçant recrée une boutique
 - `assets/commun.js` : outils partagés (aucun texte utilisateur ne passe par `innerHTML`)
 - `assets/config.js` : URL Supabase et clé **publique** uniquement
 - `supabase/functions/notifier` : Edge Function des e-mails (bienvenue et nouvelle commande) via Resend

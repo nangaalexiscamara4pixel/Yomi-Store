@@ -545,3 +545,7 @@ dialog::backdrop { background: rgba(20, 17, 15, .5); }
 .etat-payante { background: var(--fouta-pale); border-color: #E6D3C2; color: var(--fouta-fonce); }
 .etat-essai { background: var(--bissap-pale); border-color: #F6C8A4; color: #963A06; }
 .etat-expiree { background: #FBEFEC; border-color: #E7C4BC; color: var(--danger); }
+
+.texte-danger { color: var(--danger); }
+.zone-suppression h2 { margin: 0 0 6px; font-size: 18px; }
+.zone-suppression .btn { margin-top: 14px; }

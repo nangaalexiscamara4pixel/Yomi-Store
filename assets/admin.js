@@ -1,7 +1,7 @@
 // Yomi Store · espace administrateur (admin.html)
 // Les droits sont vérifiés dans la base (fonctions admin_*) : cette page ne fait qu'afficher.
 (function () {
-  const { sb, cfg, argent, nombre, h, vider, chiffres, toast, dateLongue } = window.Y;
+  const { sb, cfg, argent, nombre, h, vider, chiffres, toast, supprimerBoutique, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
   const JOUR = 86400000;
 
@@ -174,7 +174,13 @@
         s.cle !== 'expiree' ? h('button', {
           type: 'button', class: 'btn btn-danger btn-petit',
           onclick: (e) => suspendre(b, e.currentTarget),
-        }, 'Mettre en pause') : null));
+        }, 'Mettre en pause') : null,
+        h('button', {
+          type: 'button', class: 'btn btn-texte btn-petit texte-danger',
+          onclick: () => supprimerBoutique(b,
+            `La page, les produits (${nombre(b.nb_produits)}) et les commandes (${nombre(b.nb_commandes)}) seront effacés. Le commerçant garde son compte et pourra recréer une boutique. Pour un simple arrêt, choisissez plutôt « Mettre en pause ».`,
+            () => { toast(b.nom + ' est supprimée.'); return charger(); }),
+        }, 'Supprimer')));
   }
 
   // ------------------------------------------------------------ actions

@@ -1,6 +1,6 @@
 // Yomi Store · tableau de bord du commerçant (app.html)
 (function () {
-  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, habiller, zonesParDefaut, dateCourte, dateLongue } = window.Y;
+  const { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, supprimerBoutique, habiller, zonesParDefaut, dateCourte, dateLongue } = window.Y;
   const $ = (sel) => document.querySelector(sel);
 
   // « vitrine » (contenu personnalisé) arrive avec la migration 20261222_vitrine_personnalisee.sql.
@@ -486,7 +486,8 @@
           h('div', { class: 'meta' }, argent(p.prix, dev), p.categorie ? ' · ' + p.categorie : '', p.actif ? '' : ' · Masqué')),
         h('div', { style: { display: 'grid', gap: '4px', 'justify-items': 'end' } },
           h('button', { type: 'button', class: 'btn btn-ligne btn-petit', onclick: () => ouvrirProduit(p) }, 'Modifier'),
-          h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => basculerProduit(p) }, p.actif ? 'Masquer' : 'Afficher'))));
+          h('button', { type: 'button', class: 'btn btn-texte btn-petit', onclick: () => basculerProduit(p) }, p.actif ? 'Masquer' : 'Afficher'),
+          h('button', { type: 'button', class: 'btn btn-texte btn-petit texte-danger', 'aria-label': 'Supprimer ' + p.nom, onclick: () => supprimerProduit(p) }, 'Supprimer'))));
     }
   }
 
@@ -596,13 +597,15 @@
     });
   });
 
-  $('#btn-supprimer-produit').addEventListener('click', async () => {
-    if (!produitEdite || !confirm(`Supprimer « ${produitEdite.nom} » ? Les anciennes commandes restent gardées.`)) return;
-    const { error } = await sb.from('produits').delete().eq('id', produitEdite.id);
-    if (error) return message($('#produit-message'), "Le produit n'a pas été supprimé.");
-    etat.produits = etat.produits.filter((p) => p.id !== produitEdite.id);
-    dlg.close(); toast('Produit supprimé.'); rendreTout();
-  });
+  async function supprimerProduit(p) {
+    if (!p || !confirm(`Supprimer « ${p.nom} » ? Les anciennes commandes restent gardées.`)) return;
+    const { error } = await sb.from('produits').delete().eq('id', p.id);
+    if (error) return toast("Le produit n'a pas été supprimé. Réessayez.", 'erreur');
+    etat.produits = etat.produits.filter((x) => x.id !== p.id);
+    if (dlg.open) dlg.close();
+    toast('Produit supprimé.'); rendreTout();
+  }
+  $('#btn-supprimer-produit').addEventListener('click', () => supprimerProduit(produitEdite));
 
   // ------------------------------------------------------------ ma boutique
   const fb = $('#form-boutique');
@@ -842,6 +845,30 @@
       toast('Boutique enregistrée.');
     });
   });
+
+  // Efface les photos du commerçant ; un échec ici ne gêne personne.
+  async function effacerPhotos() {
+    const dossier = sb.storage.from('produits');
+    for (let tour = 0; tour < 20; tour++) {
+      const { data } = await dossier.list(etat.user.id, { limit: 100 });
+      if (!data || !data.length) return;
+      const r = await dossier.remove(data.map((f) => etat.user.id + '/' + f.name));
+      if (r.error || !r.data || !r.data.length) return;
+    }
+  }
+
+  $('#btn-supprimer-boutique').addEventListener('click', () => supprimerBoutique(etat.boutique,
+    'Votre page, vos produits, vos photos et toutes vos commandes seront effacés. Votre lien ne marchera plus.',
+    async () => {
+      if (etat.canal) sb.removeChannel(etat.canal);
+      Object.assign(etat, { boutique: null, produits: [], commandes: [], canal: null });
+      etat.arrivees.clear();
+      fa.reset(); slugManuel = false;
+      history.replaceState(null, '', location.pathname);
+      afficherAssistant();
+      toast('Boutique supprimée.');
+      await effacerPhotos().catch(() => {});
+    }));
 
   function qrSvg(texte) {
     const qr = window.qrcode(0, 'M');

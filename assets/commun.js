@@ -144,11 +144,43 @@
     return devise === 'GNF' ? ['Kaloum', 'Dixinn', 'Matam', 'Ratoma', 'Matoto', 'Coyah', 'Dubréka', INTERIEUR].map((nom) => ({ nom })) : [];
   }
 
+  // Suppression d'une boutique (commerçant et administrateur) : le lien recopié sert de confirmation.
+  function supprimerBoutique(b, perdu, apres) {
+    const zone = h('div', { role: 'alert' });
+    const champ = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+    const btn = h('button', { type: 'submit', class: 'btn btn-danger', disabled: true }, 'Supprimer définitivement');
+    const fermer = () => dlg.close();
+    const dire = (texte) => vider(zone).append(h('div', { class: 'message message-erreur' }, texte));
+    const form = h('form', { novalidate: true },
+      h('div', { class: 'dialog-tete' }, h('h2', null, 'Supprimer la boutique ?'), h('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', onclick: fermer }, '×')),
+      h('div', { class: 'dialog-corps' }, zone,
+        h('p', { style: { margin: '0 0 12px' } }, h('strong', null, b.nom + '. '), perdu),
+        h('p', { style: { margin: '0 0 16px' } }, h('strong', null, 'On ne peut pas revenir en arrière.')),
+        h('label', { class: 'champ' }, h('span', null, 'Pour confirmer, écrivez : ' + b.slug), champ)),
+      h('div', { class: 'dialog-pied' }, h('button', { type: 'button', class: 'btn btn-ligne', onclick: fermer }, 'Annuler'), btn));
+    const dlg = h('dialog', { 'aria-label': 'Supprimer la boutique' }, form);
+    const exact = () => champ.value.trim().toLowerCase() === b.slug;
+    champ.addEventListener('input', () => { btn.disabled = !exact(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!exact() || btn.disabled) return;
+      btn.disabled = true; btn.textContent = 'Un instant…';
+      const { error } = await sb.rpc('supprimer_boutique', { p_boutique: b.id, p_slug: b.slug });
+      btn.disabled = false; btn.textContent = 'Supprimer définitivement';
+      if (error) return dire(error.code === 'PGRST202' ? "La suppression n'est pas encore activée. Écrivez à Yomi Store." : "La boutique n'a pas été supprimée. Vérifiez la connexion et réessayez.");
+      dlg.close();
+      await apres();
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   function delai(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const dateCourte = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const dateLongue = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, delai, habiller, INTERIEUR, zonesParDefaut, JOURS, dateCourte, dateLongue };
+  window.Y = { sb, cfg, DEVISES, COULEURS, symbole, argent, nombre, h, s, vider, urlSure, slugifier, normaliserWhatsapp, RE_WHATSAPP, chiffres, toast, supprimerBoutique, delai, habiller, INTERIEUR, zonesParDefaut, JOURS, dateCourte, dateLongue };
 })();
